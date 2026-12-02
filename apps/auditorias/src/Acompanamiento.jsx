@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { guardarAcompanamiento, eliminarAcompanamiento } from './db.js';
+import { enviarEmailJS, emailValido } from './email.js';
 
 // Campos de observación que pide el acompañamiento previo. Se conservan como texto
 // editable y se identifican con las mismas claves que se usarán en la auditoría final.
@@ -30,11 +31,115 @@ const resumen = (registro) =>
     .filter(Boolean)
     .join(' · ');
 
+// Destinatario operativo que se propone al abrir el correo (se puede cambiar).
+const DESTINO_PREDETERMINADO = '10ALNORTESAS@GMAIL.COM';
+
+// Evita que los datos digitados alteren el HTML del correo.
+const escaparHtml = (valor) =>
+  String(valor ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+// Convierte la fecha ISO (aaaa-mm-dd) a dd/mm/aaaa sin desfase de zona horaria.
+const fechaTexto = (fecha) => {
+  const partes = String(fecha || '').split('-');
+  return partes.length === 3 ? partes.reverse().join('/') : (fecha || 'Sin fecha');
+};
+
+// Arma el cuerpo HTML del correo con los datos del acompañamiento.
+const construirHtmlCorreo = (registro, mensaje) => {
+  const filas = CAMPOS.map((campo, indice) => `
+              <tr style="background:${indice % 2 === 0 ? '#ffffff' : '#f8fafc'};">
+                <td style="padding:10px 16px;font-size:12px;color:#64748b;font-weight:600;width:35%;vertical-align:top;">${escaparHtml(campo.label)}</td>
+                <td style="padding:10px 16px;font-size:13px;color:#0f172a;line-height:1.5;">${escaparHtml(registro[campo.key]) || 'Sin observación'}</td>
+              </tr>`).join('');
+
+  return `
+<!DOCTYPE html>
+<html lang="es">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#f1f5f9;font-family:Arial,sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;padding:32px 0;">
+    <tr><td align="center">
+      <table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.08);max-width:600px;width:100%;">
+        <tr>
+          <td style="background:#000000;padding:24px 32px;text-align:center;">
+            <span style="font-size:32px;font-weight:900;color:#FFD600;letter-spacing:-1px;">CRE</span><span style="font-size:32px;font-weight:900;color:#ffffff;letter-spacing:-1px;">ARTE</span><br>
+            <span style="font-size:12px;color:#9ca3af;font-style:italic;font-family:Georgia,serif;">by confeccionarte</span>
+          </td>
+        </tr>
+        <tr>
+          <td style="background:#eef2ff;padding:20px 32px;text-align:center;border-bottom:3px solid #4f46e5;">
+            <p style="margin:0;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#3730a3;">Acompañamiento previo</p>
+            <p style="margin:6px 0 0;font-size:20px;font-weight:900;color:#312e81;">Observaciones antes de la auditoría final</p>
+          </td>
+        </tr>
+        ${mensaje ? `
+        <tr>
+          <td style="padding:24px 32px 0;">
+            <div style="background:#fefce8;border-left:4px solid #FFD600;border-radius:8px;padding:16px 20px;">
+              <p style="margin:0 0 6px;font-size:11px;font-weight:700;text-transform:uppercase;color:#92400e;">Mensaje del auditor</p>
+              <p style="margin:0;font-size:14px;color:#1c1917;line-height:1.6;">${escaparHtml(mensaje).replace(/\n/g, '<br>')}</p>
+            </div>
+          </td>
+        </tr>` : ''}
+        <tr>
+          <td style="padding:24px 32px 0;">
+            <p style="margin:0 0 12px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#64748b;">Datos del acompañamiento</p>
+            <table width="100%" cellpadding="0" cellspacing="0" style="border-radius:10px;overflow:hidden;border:1px solid #e2e8f0;">
+              <tr style="background:#f8fafc;">
+                <td style="padding:10px 16px;font-size:12px;color:#64748b;font-weight:600;width:35%;">Fecha</td>
+                <td style="padding:10px 16px;font-size:13px;color:#0f172a;font-weight:700;">${escaparHtml(fechaTexto(registro.fecha))}</td>
+              </tr>
+              <tr style="background:#ffffff;">
+                <td style="padding:10px 16px;font-size:12px;color:#64748b;font-weight:600;">Referencia</td>
+                <td style="padding:10px 16px;font-size:13px;color:#0f172a;font-weight:700;">${escaparHtml(registro.referencia) || 'S/N'}</td>
+              </tr>
+              <tr style="background:#f8fafc;">
+                <td style="padding:10px 16px;font-size:12px;color:#64748b;font-weight:600;">Lote</td>
+                <td style="padding:10px 16px;font-size:13px;color:#4338ca;font-weight:700;">${escaparHtml(registro.loteNum) || 'S/N'}</td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:20px 32px 0;">
+            <p style="margin:0 0 12px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#64748b;">Observaciones</p>
+            <table width="100%" cellpadding="0" cellspacing="0" style="border-radius:10px;overflow:hidden;border:1px solid #e2e8f0;">
+              ${filas}
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:24px 32px 32px;">
+            <div style="background:#f8fafc;border-radius:10px;padding:16px 20px;border:1px solid #e2e8f0;">
+              <p style="margin:0;font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:1px;">Registrado por</p>
+              <p style="margin:4px 0 0;font-size:14px;font-weight:700;color:#0f172a;">${escaparHtml(registro.auditor) || 'Auditoría'}</p>
+              <p style="margin:8px 0 0;font-size:11px;color:#94a3b8;">${new Date().toLocaleDateString('es-CO', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
+            </div>
+          </td>
+        </tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+};
+
 // Pantalla independiente dentro de Auditorías: captura las observaciones previas
 // y mantiene un historial para que la auditoría final pueda vincularlas por ref + lote.
 export default function Acompanamiento({ usuario, registros, setRegistros, onVolver, triggerToast }) {
   const [form, setForm] = useState(crearFormulario);
   const [guardando, setGuardando] = useState(false);
+  const [correoDestino, setCorreoDestino] = useState(DESTINO_PREDETERMINADO);
+  const [mensajeCorreo, setMensajeCorreo] = useState('');
+  const [enviandoCorreo, setEnviandoCorreo] = useState(false);
+  const [correoAbierto, setCorreoAbierto] = useState(false);
+  const [registroCorreo, setRegistroCorreo] = useState(null);
+  const [errorCorreo, setErrorCorreo] = useState('');
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -103,6 +208,68 @@ export default function Acompanamiento({ usuario, registros, setRegistros, onVol
     }
     triggerToast('Acompañamiento eliminado');
   };
+
+  // Abre el modal de correo con el registro del formulario o con uno del historial.
+  const abrirCorreo = (registro = null) => {
+    const objetivo = registro || form;
+    if (!objetivo.fecha || !String(objetivo.referencia || '').trim() || !String(objetivo.loteNum || '').trim()) {
+      triggerToast('Completa fecha, referencia y lote antes de enviar el correo');
+      return;
+    }
+    setRegistroCorreo(registro);
+    setMensajeCorreo('');
+    setErrorCorreo('');
+    setCorreoAbierto(true);
+  };
+
+  const cerrarCorreo = () => {
+    if (enviandoCorreo) return;
+    setCorreoAbierto(false);
+    setErrorCorreo('');
+    setRegistroCorreo(null);
+  };
+
+  // Valida los destinatarios y solicita el envío a EmailJS.
+  const enviarCorreo = async () => {
+    const objetivo = registroCorreo || form;
+    const destinos = correoDestino.split(/[,;]+/).map((d) => d.trim()).filter(Boolean);
+
+    if (destinos.length === 0) {
+      setErrorCorreo('Escribe al menos un destinatario.');
+      return;
+    }
+
+    const invalidos = destinos.filter((d) => !emailValido(d));
+    if (invalidos.length > 0) {
+      setErrorCorreo(`Correo inválido: ${invalidos.join(', ')}`);
+      return;
+    }
+
+    setEnviandoCorreo(true);
+    setErrorCorreo('');
+    try {
+      const datosCorreo = { ...objetivo, auditor: objetivo.auditor || usuario.email };
+      await enviarEmailJS({
+        destino: destinos.join(','),
+        asunto: `Acompañamiento previo · Ref ${objetivo.referencia || 'S/N'} · Lote ${objetivo.loteNum || 'S/N'}`,
+        html: construirHtmlCorreo(datosCorreo, mensajeCorreo.trim()),
+        nombreAuditor: usuario.nombre || usuario.email,
+        emailAuditor: usuario.email,
+      });
+      setCorreoAbierto(false);
+      setRegistroCorreo(null);
+      setMensajeCorreo('');
+      triggerToast(`Acompañamiento enviado a ${destinos.join(', ')}`);
+    } catch (error) {
+      console.error('No fue posible enviar el acompañamiento por correo:', error);
+      setErrorCorreo(`EmailJS no pudo enviar el correo. ${error.message || 'Revisa la configuración del servicio.'}`);
+    } finally {
+      setEnviandoCorreo(false);
+    }
+  };
+
+  // Registro que se enviará: el del historial seleccionado o el del formulario.
+  const correoObjetivo = registroCorreo || form;
 
   return (
     <main className="flex-1 max-w-6xl w-full mx-auto p-3 sm:p-6 lg:p-8 pb-28 sm:pb-8 space-y-4 sm:space-y-6">
@@ -204,6 +371,16 @@ export default function Acompanamiento({ usuario, registros, setRegistros, onVol
           </button>
           <button
             type="button"
+            onClick={() => abrirCorreo()}
+            className="inline-flex items-center gap-2 bg-yellow-400 hover:bg-yellow-500 text-slate-900 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-sm cursor-pointer"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+            </svg>
+            Enviar correo
+          </button>
+          <button
+            type="button"
             onClick={() => setForm(crearFormulario())}
             className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all border border-slate-300 cursor-pointer"
           >
@@ -247,6 +424,13 @@ export default function Acompanamiento({ usuario, registros, setRegistros, onVol
                   </button>
                   <button
                     type="button"
+                    onClick={() => abrirCorreo(registro)}
+                    className="bg-yellow-50 hover:bg-yellow-100 text-yellow-800 border border-yellow-300 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                  >
+                    Enviar correo
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => eliminar(registro)}
                     className="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
                   >
@@ -258,6 +442,98 @@ export default function Acompanamiento({ usuario, registros, setRegistros, onVol
           )}
         </div>
       </section>
+
+      {/* Modal de correo: reutiliza el servicio EmailJS del reporte de auditoría. */}
+      {correoAbierto && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-slate-950/50 backdrop-blur-sm transition-opacity"
+            onClick={cerrarCorreo}
+          />
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[92dvh] overflow-hidden flex flex-col border border-slate-200 z-10">
+            <div className="bg-slate-900 text-white px-4 sm:px-6 py-4 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <svg className="w-5 h-5 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                </svg>
+                <h3 className="font-bold text-base">Enviar acompañamiento por correo</h3>
+              </div>
+              <button
+                type="button"
+                onClick={cerrarCorreo}
+                disabled={enviandoCorreo}
+                aria-label="Cerrar"
+                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-slate-500 font-semibold">{fechaTexto(correoObjetivo.fecha)}</span>
+                <span className="text-xs bg-slate-200 text-slate-700 px-2 py-0.5 rounded font-semibold">Ref: {correoObjetivo.referencia || 'S/N'}</span>
+                <span className="text-xs bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded font-bold">Lote: {correoObjetivo.loteNum || 'S/N'}</span>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 uppercase tracking-wide">Destinatario</label>
+                <input
+                  type="text"
+                  value={correoDestino}
+                  onChange={(e) => setCorreoDestino(e.target.value)}
+                  placeholder="correo@empresa.com"
+                  className="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-xl p-2.5 focus:ring-2 focus:ring-indigo-500 outline-none placeholder:text-slate-400"
+                />
+                <p className="text-[11px] text-slate-400">
+                  Puedes escribir varios correos separados por coma (ej. calidad@empresa.com, jefe@empresa.com).
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 uppercase tracking-wide">Mensaje adicional (opcional)</label>
+                <textarea
+                  rows="3"
+                  value={mensajeCorreo}
+                  onChange={(e) => setMensajeCorreo(e.target.value)}
+                  placeholder="Escribe comentarios para el destinatario..."
+                  className="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:bg-white outline-none resize-y"
+                />
+              </div>
+
+              {errorCorreo && (
+                <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold rounded-xl p-3 break-words">
+                  {errorCorreo}
+                </div>
+              )}
+            </div>
+
+            <div className="p-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={cerrarCorreo}
+                disabled={enviandoCorreo}
+                className="px-4 py-2.5 text-slate-600 hover:bg-slate-200 rounded-lg text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={enviarCorreo}
+                disabled={enviandoCorreo}
+                className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold transition-all shadow flex items-center gap-2 cursor-pointer disabled:opacity-60"
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                </svg>
+                <span>{enviandoCorreo ? 'Enviando...' : 'Enviar correo'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
