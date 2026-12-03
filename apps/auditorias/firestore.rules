@@ -35,14 +35,13 @@ service cloud.firestore {
       allow delete: if isAccessAdmin();
     }
 
-    // Datos compartidos de Estado de tallas e Inspección de telas.
-    // Cada usuario consulta y modifica sus propios registros; el administrador
-    // puede listar todos los registros desde el panel administrativo.
+    // Datos de Estado de tallas (compartidos) e Inspección de telas (por propietario).
+    // El administrador puede listar todos los registros desde el panel administrativo.
     match /app_records/{recordId} {
       allow get, list: if isAccessAdmin()
         || (signedIn()
-          && resource.data.ownerUid == request.auth.uid
-          && hasAppAccess(resource.data.appId));
+          && ((resource.data.appId == 'tallas' && hasAppAccess('tallas'))
+            || (resource.data.ownerUid == request.auth.uid && hasAppAccess(resource.data.appId))));
       allow create: if isAccessAdmin()
         || (signedIn()
           && request.resource.data.ownerUid == request.auth.uid
@@ -52,16 +51,19 @@ service cloud.firestore {
           && request.resource.data.recordType in ['set', 'plan', 'inspection']);
       allow update: if isAccessAdmin()
         || (signedIn()
-          && resource.data.ownerUid == request.auth.uid
-          && hasAppAccess(resource.data.appId)
-          && request.resource.data.ownerUid == request.auth.uid
-          && request.resource.data.ownerEmail == request.auth.token.email
           && request.resource.data.appId == resource.data.appId
-          && request.resource.data.recordType == resource.data.recordType);
+          && request.resource.data.recordType == resource.data.recordType
+          && ((resource.data.appId == 'tallas'
+              && hasAppAccess('tallas')
+              && request.resource.data.ownerEmail == request.auth.token.email)
+            || (resource.data.ownerUid == request.auth.uid
+              && hasAppAccess(resource.data.appId)
+              && request.resource.data.ownerUid == request.auth.uid
+              && request.resource.data.ownerEmail == request.auth.token.email)));
       allow delete: if isAccessAdmin()
         || (signedIn()
-          && resource.data.ownerUid == request.auth.uid
-          && hasAppAccess(resource.data.appId));
+          && ((resource.data.appId == 'tallas' && hasAppAccess('tallas'))
+            || (resource.data.ownerUid == request.auth.uid && hasAppAccess(resource.data.appId))));
     }
 
     match /auditorias/{auditoriaId} {

@@ -6,19 +6,31 @@ const templateId=import.meta.env.VITE_EMAILJS_TEMPLATE_ID;
 const publicKey=import.meta.env.VITE_EMAILJS_PUBLIC_KEY;
 const configured=Boolean(serviceId&&templateId&&publicKey);
 const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const CONTACTS=[
+ {nombre:'Integración',cargo:'Integración',email:'integracion.crearte@gmail.com'},
+ {nombre:'Estefanía Buriticá',cargo:'Calidad',email:'Estefania.buritica@crearte-sas.com'},
+ {nombre:'Walter Quintana',cargo:'Dirección',email:'walter.quintana@crearte-sas.com'},
+ {nombre:'Analista',cargo:'Analista de calidad',email:'analista@crearte-sas.com'},
+];
+const DEFAULT_RECIPIENTS=CONTACTS.map(c=>c.email);
+const separarCorreos=value=>String(value||'').split(/[,;\s]+/).map(correo=>correo.trim()).filter(Boolean);
+const emailValido=value=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
 function Mail({s,por,close}){
  const [sending,setSending]=useState(false);
  const [result,setResult]=useState('');
  const [error,setError]=useState('');
- const [toEmail,setToEmail]=useLS('emailTo','');
+ const [selected,setSelected]=useLS('tallas:emailRecipients',DEFAULT_RECIPIENTS);
+ const [extra,setExtra]=useState('');
+ const seleccionados=Array.isArray(selected)?selected:[];
+ const recipients=[...new Set([...seleccionados,...separarCorreos(extra)])];
  const status=s.fin==='aprobado'?'Aprobado':s.fin==='rechazado'?'Rechazado':'Pendiente';
  const statusColors=s.fin==='aprobado'?{color:'#166534',background:'#dcfce7'}:s.fin==='rechazado'?{color:'#991b1b',background:'#fee2e2'}:{color:'#854d0e',background:'#fef3c7'};
  const reason=s.obs?.trim()||'Sin observaciones';
  const title=`Resultado de auditoría de set de tallas — REF ${s.ref}`;
  const subject=title;
  const notesLabel=s.fin==='rechazado'?'Motivo':'Observaciones';
- const units=s.unid||'—';
+ const units=s.unid===undefined||s.unid===null||s.unid===''?'—':s.unid;
  const date=fd(s.finF);
  const fields=[['Unidades enviadas',units],[notesLabel,reason],['Referencia',s.ref],['OC',s.oc],['Marca',s.marca],['Fecha',date],['Diligenciado por',por]];
  const message=`Estado: ${status}\nUnidades enviadas: ${units}\n${notesLabel}: ${reason}\n\nReferencia: ${s.ref}\nOC: ${s.oc}\nMarca: ${s.marca}\nFecha: ${date}\nDiligenciado por: ${por}`;
@@ -31,7 +43,7 @@ function Mail({s,por,close}){
    <div style="font-size:14px;color:#dbe4ed;margin-top:6px">Set de tallas · Referencia ${escapeHtml(s.ref)}</div>
   </td></tr>
   <tr><td style="padding:32px 40px 8px">
-   <div style="font-size:14px;color:#64748b">Hola, ${escapeHtml(toEmail.trim())},</div>
+   <div style="font-size:14px;color:#64748b">Hola,</div>
    <div style="font-size:15px;line-height:1.6;color:#334155;margin-top:5px">Compartimos el resultado registrado para la auditoría del set de tallas.</div>
    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:20px"><tr><td style="padding:8px 14px;border-radius:20px;background:${statusColors.background};color:${statusColors.color};font-size:13px;font-weight:bold;letter-spacing:.2px">${escapeHtml(status.toUpperCase())}</td></tr></table>
   </td></tr>
@@ -44,14 +56,20 @@ function Mail({s,por,close}){
   <tr><td style="padding:28px 40px 32px"><div style="height:1px;background:#e2e8f0;font-size:1px;line-height:1px">&nbsp;</div><div style="font-size:12px;line-height:1.6;color:#94a3b8;margin-top:16px">Este mensaje fue generado automáticamente por el sistema de auditoría de sets de tallas. Por favor, conserva la referencia para cualquier seguimiento.</div></td></tr>
  </table>
  </div>`;
- const validEmail=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(toEmail.trim());
+ const toggle=email=>setSelected(prev=>{
+  const current=Array.isArray(prev)?prev:[];
+  return current.includes(email)?current.filter(item=>item!==email):[...current,email];
+ });
  const send=async()=>{
   if(!configured){setError('Falta configurar EmailJS. Revisa las variables VITE_EMAILJS_* y reinicia la aplicación.');return;}
-  if(!validEmail){setError('Escribe una dirección de correo válida para el destinatario.');return;}
+  if(!recipients.length){setError('Selecciona al menos un destinatario.');return;}
+  const invalidos=recipients.filter(correo=>!emailValido(correo));
+  if(invalidos.length){setError(`Revisa ${invalidos.length===1?'este correo':'estos correos'}: ${invalidos.join(', ')}.`);return;}
   setSending(true);setError('');
   try{
+   const destino=recipients.join(',');
    await emailjs.send(serviceId,templateId,{
-    to_email:toEmail.trim(),subject,title,name:por||'Auditoría de sets de tallas',
+    to_email:destino,recipient_list:destino,subject,title,name:por||'Auditoría de sets de tallas',
     from_name:por||'Auditoría de sets de tallas',message,html_body:htmlBody,
     status,status_color:statusColors.color,status_background:statusColors.background,
     reason,observations:reason,units,reference:s.ref,order:s.oc,brand:s.marca,date,completed_by:por
@@ -64,7 +82,11 @@ function Mail({s,por,close}){
  };
  return html`<div className="ov" role="dialog" aria-modal="true" aria-labelledby="mail-title"><div className="mail">
  <h3 id="mail-title" style=${{margin:0}}>${title}</h3>
- <div className="fl"><label htmlFor="email-to">Enviar a</label><input id="email-to" type="email" value=${toEmail} onInput=${x=>{setToEmail(x.target.value);setError('')}} placeholder="correo@empresa.com" autoComplete="email"/></div>
+ <div className="fl"><span className="lbl">Destinatarios</span>
+ <div className="contact-list">${CONTACTS.map(c=>{const sel=seleccionados.includes(c.email);return html`<button type="button" key=${c.email} className=${'contact-option'+(sel?' selected':'')} aria-pressed=${sel} onClick=${()=>toggle(c.email)}><span className="contact-avatar" aria-hidden="true">${c.nombre.charAt(0)}</span><span className="contact-text"><b>${c.nombre}</b><span>${c.cargo}</span><small>${c.email}</small></span>${sel&&html`<span className="contact-check" aria-hidden="true">✓</span>`}</button>`})}</div>
+ <label htmlFor="email-extra">Agregar otro correo (opcional)</label>
+ <input id="email-extra" type="text" value=${extra} onInput=${x=>{setExtra(x.target.value);setError('')}} placeholder="correo@empresa.com, otro@empresa.com" autoComplete="off"/>
+ <p className="recipient-note" role="status">Se enviará a: ${recipients.length?recipients.join(', '):'ningún destinatario seleccionado'}</p></div>
  <div className="mail-preview-status" style=${{color:statusColors.color,background:statusColors.background}}>${status}</div><pre>${message}</pre>
  ${!configured&&html`<p className="mut" role="status">EmailJS aún no está configurado. Consulta README.md. Si ya completaste .env.local, detén y vuelve a iniciar la aplicación (npm run dev).</p>`}
  ${error&&html`<p className="mail-error" role="alert">${error}</p>`}

@@ -78,6 +78,26 @@ th{font-weight:600;color:var(--mut);font-size:13px;text-align:left;padding:10px 
 td{padding:11px 12px;border-bottom:1px solid var(--ln);vertical-align:top}
 tr:last-child td{border-bottom:0}
 .ref{font-weight:700;font-variant-numeric:tabular-nums}
+.row-actions{display:flex;gap:6px;flex-wrap:wrap}
+.icon-btn{display:inline-grid;place-items:center;width:34px;height:34px;padding:0;border:1px solid var(--ln);background:var(--sf);color:var(--ink);border-radius:8px;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease}
+.icon-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.icon-btn:hover{background:var(--acs);border-color:var(--ac);color:var(--ac)}
+.icon-btn.danger{color:var(--rj)}
+.icon-btn.danger:hover{background:var(--rjb);border-color:var(--rj);color:var(--rj)}
+.confirm-text{margin:0 0 8px;font-size:15px}
+.btn.danger{background:#B42318;color:#fff;box-shadow:0 2px 6px rgba(120,20,20,.18)}
+.contact-list{display:grid;gap:8px}
+.contact-option{display:flex;align-items:center;gap:10px;width:100%;padding:9px 11px;border:1px solid var(--ln);border-radius:9px;background:var(--sf);text-align:left;cursor:pointer}
+.contact-option:hover{border-color:var(--ac)}
+.contact-option.selected{border-color:var(--ac);background:var(--acs)}
+.contact-avatar{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;border-radius:50%;background:var(--acs);color:var(--ac);font-size:13px;font-weight:800}
+.contact-option.selected .contact-avatar{background:var(--ac);color:var(--acs)}
+.contact-text{display:grid;gap:1px;min-width:0;flex:1}
+.contact-text b{font-size:14px}
+.contact-text span{font-size:12px;color:var(--mut)}
+.contact-text small{font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.contact-check{margin-left:auto;color:var(--ac);font-weight:800}
+.recipient-note{margin:0;font-size:12px;color:var(--mut);word-break:break-word}
 .audit-card .hd{align-items:center;margin-bottom:0}
 .reference-trigger{padding:0;border:0;background:none;color:var(--ink);font:inherit;font-weight:700;cursor:pointer;text-align:left}
 .reference-trigger:hover{color:var(--ac);text-decoration:underline;text-underline-offset:3px}

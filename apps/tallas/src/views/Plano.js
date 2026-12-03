@@ -2,6 +2,9 @@ import {html,useEffect,useState} from '../lib.js';
 import {Chips,Head} from '../components/ui.js';
 import * as XLSX from 'xlsx';
 
+const EditIcon=()=>html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L18.5 9.5a2.12 2.12 0 0 0-3-3L5 17v3z"/><path d="m13.5 6.5 3 3"/></svg>`;
+const DeleteIcon=()=>html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="m6 7 1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg>`;
+
 const norm=x=>(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 const decode=buf=>{try{return new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){return new TextDecoder('windows-1252').decode(buf)}};
 function splitRow(line,d){
@@ -52,7 +55,7 @@ function mergePlano(actual,nuevos){
  return merged;
 }
 
-function AddSetDialog({onClose,children}){
+function AddSetDialog({title,onClose,children}){
  useEffect(()=>{
   const onKeyDown=e=>{if(e.key==='Escape')onClose()};
   window.addEventListener('keydown',onKeyDown);
@@ -60,28 +63,48 @@ function AddSetDialog({onClose,children}){
  },[onClose]);
  return html`<div className="ov" role="dialog" aria-modal="true" aria-labelledby="add-set-title" onClick=${e=>{if(e.target===e.currentTarget)onClose()}}>
  <section className="audit-dialog">
- <div className="audit-dialog-head"><div><p className="audit-kicker">Plano de referencias</p><h2 id="add-set-title">Agregar set</h2></div><button type="button" className="audit-close" aria-label="Cerrar formulario" onClick=${onClose}>×</button></div>
+ <div className="audit-dialog-head"><div><p className="audit-kicker">Plano de referencias</p><h2 id="add-set-title">${title}</h2></div><button type="button" className="audit-close" aria-label="Cerrar formulario" onClick=${onClose}>×</button></div>
  ${children}
  </section></div>`;
 }
 
 function Plano({plano,setPlano}){
- const [oc,setOc]=useState(''),[ref,setRef]=useState(''),[marca,setMarca]=useState(''),[colores,setColores]=useState(''),[formError,setFormError]=useState(''),[showAdd,setShowAdd]=useState(false),[msg,setMsg]=useState(null);
-  const closeAdd=()=>{setShowAdd(false);setFormError('')};
-  const addReference=ev=>{
+ const [oc,setOc]=useState(''),[ref,setRef]=useState(''),[marca,setMarca]=useState(''),[colores,setColores]=useState(''),[formError,setFormError]=useState(''),[showAdd,setShowAdd]=useState(false),[editIndex,setEditIndex]=useState(null),[msg,setMsg]=useState(null),[pendingDelete,setPendingDelete]=useState(null);
+  const closeAdd=()=>{setShowAdd(false);setFormError('');setEditIndex(null)};
+  const openAdd=()=>{setOc('');setRef('');setMarca('');setColores('');setFormError('');setEditIndex(null);setShowAdd(true)};
+  const openEdit=index=>{
+   const item=plano[index];
+   if(!item)return;
+   setOc(item.oc||'');setRef(item.ref||'');setMarca(item.marca||'');setColores((item.colores||[]).join(', '));
+   setFormError('');setEditIndex(index);setShowAdd(true);
+  };
+  const saveReference=ev=>{
   ev.preventDefault();
   const cleanOc=oc.trim(),cleanRef=ref.trim(),cleanMarca=marca.trim().toUpperCase();
-  const cleanColors=[...new Set(colores.split(',').map(c=>c.trim()).filter(Boolean))];
+  const cleanColors=colores.split(',').map(c=>c.trim()).filter(Boolean).filter((c,i,list)=>list.findIndex(other=>other.toUpperCase()===c.toUpperCase())===i);
   if(!cleanOc||!cleanRef||!cleanMarca||!cleanColors.length){
    setFormError('Completa OC, referencia, marca y al menos un color.');
    return;
   }
-  if(plano.some(p=>p.oc.trim().toUpperCase()===cleanOc.toUpperCase()&&p.ref.trim().toUpperCase()===cleanRef.toUpperCase())){
+  const duplicate=plano.some((p,i)=>i!==editIndex&&p.oc.trim().toUpperCase()===cleanOc.toUpperCase()&&p.ref.trim().toUpperCase()===cleanRef.toUpperCase());
+  if(duplicate){
    setFormError(`La combinación OC ${cleanOc} / REF ${cleanRef} ya existe en el plano.`);
    return;
   }
-  setPlano(actual=>mergePlano(actual,[{oc:cleanOc,ref:cleanRef,marca:cleanMarca,colores:cleanColors}]));
+  if(editIndex===null){
+   setPlano(actual=>mergePlano(actual,[{oc:cleanOc,ref:cleanRef,marca:cleanMarca,colores:cleanColors}]));
+   setMsg({ok:true,text:`Referencia ${cleanRef} agregada al plano.`});
+  }else{
+   setPlano(actual=>actual.map((item,i)=>i===editIndex?{...item,oc:cleanOc,ref:cleanRef,marca:cleanMarca,colores:cleanColors}:item));
+   setMsg({ok:true,text:`Referencia ${cleanRef} actualizada en el plano.`});
+  }
   setOc('');setRef('');setMarca('');setColores('');closeAdd();
+ };
+ const removeReference=item=>{
+  if(!item)return;
+  setPlano(actual=>actual.filter(row=>!(row.oc===item.oc&&row.ref===item.ref)));
+  setMsg({ok:true,text:`Referencia ${item.ref} eliminada del plano.`});
+  setPendingDelete(null);
  };
  const load=ev=>{
   const input=ev.target,f=input.files[0];
@@ -101,17 +124,22 @@ function Plano({plano,setPlano}){
    setMsg({ok:true,text:`Se agregaron ${rows.length} registro${rows.length===1?'':'s'}${skipped?` · ${skipped} fila${skipped===1?'':'s'} omitida${skipped===1?'':'s'} por no tener OC o REF`:''}.`});
   }).catch(()=>setMsg({ok:false,text:'No se pudo leer el archivo.'})).finally(()=>{input.value=''});
  };
- return html`<div className="plano-view"><${Head} t="Plano de referencias" s="Carga un archivo Excel (.xlsx o .xls) o CSV con las columnas OC, REF, MARCA y COLOR. Los registros del archivo se agregan al plano; las OC y referencias existentes se conservan."/>
-  <div className="tools"><button type="button" className="btn" onClick=${()=>setShowAdd(true)}>Agregar set</button><label className="btn g" style=${{display:'inline-flex',alignItems:'center'}}>Subir plano (Excel o CSV)<input type="file" accept=".xlsx,.xls,.xlsm,.csv,.txt" onChange=${load} hidden/></label></div>
- ${msg&&html`<p className=${msg.ok?'mail-success':'mail-error'} role=${msg.ok?'status':'alert'}>${msg.text}</p>`}
- ${plano.length?html`<div className="tw"><table><thead><tr><th>OC</th><th>REF</th><th>Marca</th><th>Colores</th></tr></thead><tbody>${plano.map((p,i)=>html`<tr key=${i}><td>${p.oc}</td><td className="ref">${p.ref}</td><td>${p.marca}</td><td><${Chips} l=${p.colores}/></td></tr>`)}</tbody></table></div>`:html`<div className="panel empty">El plano está vacío. Agrega un set o sube un archivo para crear referencias.</div>`}
- ${showAdd&&html`<${AddSetDialog} onClose=${closeAdd}><form onSubmit=${addReference}>
- <div className="row"><div className="fl"><label htmlFor="plan-oc">OC</label><input id="plan-oc" required value=${oc} onInput=${e=>setOc(e.target.value)} placeholder="Ej. 54677"/></div>
- <div className="fl"><label htmlFor="plan-ref">Referencia</label><input id="plan-ref" required value=${ref} onInput=${e=>setRef(e.target.value)} placeholder="Ej. 41959"/></div></div>
- <div className="fl"><label htmlFor="plan-marca">Marca</label><input id="plan-marca" required value=${marca} onInput=${e=>setMarca(e.target.value)} placeholder="Ej. BRONZINI"/></div>
- <div className="fl"><label htmlFor="plan-colores">Colores</label><input id="plan-colores" required value=${colores} onInput=${e=>setColores(e.target.value)} placeholder="Separados por coma: Negro, Blanco"/></div>
- ${formError&&html`<p className="mail-error" role="alert">${formError}</p>`}
- <div className="audit-actions"><button type="submit" className="btn">Agregar set</button></div>
- </form></${AddSetDialog}>`}</div>`}
+ return html`<div className="plano-view"><${Head} t="Plano de referencias" s="Carga un archivo Excel (.xlsx o .xls) o CSV con las columnas OC, REF, MARCA y COLOR. Los registros del archivo se agregan al plano; puedes editar o eliminar las referencias que ya no se usen y el cambio queda guardado para todos."/>
+  <div className="tools"><button type="button" className="btn" onClick=${openAdd}>Agregar set</button><label className="btn g" style=${{display:'inline-flex',alignItems:'center'}}>Subir plano (Excel o CSV)<input type="file" accept=".xlsx,.xls,.xlsm,.csv,.txt" onChange=${load} hidden/></label></div>
+  ${msg&&html`<p className=${msg.ok?'mail-success':'mail-error'} role=${msg.ok?'status':'alert'}>${msg.text}</p>`}
+  ${plano.length?html`<div className="tw"><table><thead><tr><th>OC</th><th>REF</th><th>Marca</th><th>Colores</th><th>Acciones</th></tr></thead><tbody>${plano.map((p,i)=>html`<tr key=${i}><td>${p.oc}</td><td className="ref">${p.ref}</td><td>${p.marca}</td><td><${Chips} l=${p.colores}/></td><td><div className="row-actions"><button type="button" className="icon-btn" title="Editar" aria-label=${`Editar referencia ${p.ref} de la OC ${p.oc}`} onClick=${()=>openEdit(i)}><${EditIcon}/></button><button type="button" className="icon-btn danger" title="Eliminar" aria-label=${`Eliminar referencia ${p.ref} de la OC ${p.oc}`} onClick=${()=>setPendingDelete(p)}><${DeleteIcon}/></button></div></td></tr>`)}</tbody></table></div>`:html`<div className="panel empty">El plano está vacío. Agrega un set o sube un archivo para crear referencias.</div>`}
+  ${showAdd&&html`<${AddSetDialog} title=${editIndex===null?'Agregar set':'Editar referencia'} onClose=${closeAdd}><form onSubmit=${saveReference}>
+  <div className="row"><div className="fl"><label htmlFor="plan-oc">OC</label><input id="plan-oc" required value=${oc} onInput=${e=>setOc(e.target.value)} placeholder="Ej. 54677"/></div>
+  <div className="fl"><label htmlFor="plan-ref">Referencia</label><input id="plan-ref" required value=${ref} onInput=${e=>setRef(e.target.value)} placeholder="Ej. 41959"/></div></div>
+  <div className="fl"><label htmlFor="plan-marca">Marca</label><input id="plan-marca" required value=${marca} onInput=${e=>setMarca(e.target.value)} placeholder="Ej. BRONZINI"/></div>
+  <div className="fl"><label htmlFor="plan-colores">Colores</label><input id="plan-colores" required value=${colores} onInput=${e=>setColores(e.target.value)} placeholder="Separados por coma: Negro, Blanco"/></div>
+  ${formError&&html`<p className="mail-error" role="alert">${formError}</p>`}
+  <div className="audit-actions"><button type="submit" className="btn">${editIndex===null?'Agregar set':'Guardar cambios'}</button></div>
+  </form></${AddSetDialog}>`}
+  ${pendingDelete&&html`<${AddSetDialog} title="Eliminar referencia" onClose=${()=>setPendingDelete(null)}>
+  <p className="confirm-text">¿Seguro que quieres eliminar la referencia <b>${pendingDelete.ref}</b> de la OC <b>${pendingDelete.oc}</b>?</p>
+  <p className="mut">Esta acción se guarda en el plano compartido y no se puede deshacer.</p>
+  <div className="audit-actions" style=${{gap:'8px'}}><button type="button" className="btn g" onClick=${()=>setPendingDelete(null)}>Cancelar</button><button type="button" className="btn danger" onClick=${()=>removeReference(pendingDelete)}>Sí, eliminar</button></div>
+  </${AddSetDialog}>`}</div>`}
 
 export default Plano;

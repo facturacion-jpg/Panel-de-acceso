@@ -9,8 +9,10 @@
    - `VITE_EMAILJS_PUBLIC_KEY`: Public Key de EmailJS.
 3. Configura **To Email** como `{{to_email}}` y **Subject** como `{{subject}}`.
 4. En el editor de la plantilla, cambia el cuerpo a modo HTML y deja `{{{html_body}}}` como contenido del mensaje. Reemplaza el texto de ejemplo como `{{name}}` o `{{message}}`; si los dejas, EmailJS enviará ese texto además del diseño. Las tres llaves permiten insertar el HTML sin escapar sus etiquetas.
-5. Guarda la plantilla, reinicia la aplicación si acabas de modificar `.env.local` y escribe el destinatario en el campo **Enviar a**. La dirección se recuerda en ese navegador.
+5. Guarda la plantilla, reinicia la aplicación si acabas de modificar `.env.local` y elige uno o varios destinatarios con las tarjetas de contacto. También puedes escribir correos adicionales separados por coma. La selección se recuerda en ese navegador.
 
-El correo usa un diseño corporativo adaptable e incluye la referencia, OC, marca, fecha, unidades, observaciones o motivo y quién diligenció el registro. El estado aparece en verde para aprobado, amarillo para pendiente y rojo para rechazado. Al guardar un resultado en auditoría final se abre la ventana para enviar el aviso, incluidos los resultados aprobados; pulsa **Enviar correo** para confirmar el envío.
+El correo usa un diseño corporativo adaptable e incluye la referencia, OC, marca, fecha, unidades, observaciones o motivo y quién diligenció el registro. El estado aparece en verde para aprobado, amarillo para pendiente y rojo para rechazado. Al guardar un resultado en auditoría final se abre la ventana para enviar el aviso, incluidos los resultados aprobados; allí se eligen los destinatarios entre los contactos de Integración, Estefanía Buriticá, Walter Quintana y Analista, o se escribe otro correo. Pulsa **Enviar correo** para confirmar el envío.
+
+Las unidades enviadas se registran en **Auditoría web**, junto con la fecha, antes de pasar el set a **Auditoría final**. El plano y los sets son compartidos entre todas las cuentas con acceso a Tallas; las referencias del plano se pueden editar o eliminar y el cambio queda disponible para el resto del equipo.
 
 El botón confirma el resultado que devuelve EmailJS. El tiempo real de entrega depende del servicio de correo y del proveedor del destinatario. La Public Key está diseñada para uso en el navegador; no pongas una Private Key en variables `VITE_*`. Restringe los dominios permitidos desde la configuración de seguridad de EmailJS.
