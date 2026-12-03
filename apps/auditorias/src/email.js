@@ -5,6 +5,13 @@ export const EMAILJS_SERVICE_ID = 'service_31xahnu';
 export const EMAILJS_TEMPLATE_ID = 'template_nlyhaax';
 export const EMAILJS_PUBLIC_KEY = 'ap1JwPqq4y6vCvg6I';
 
+export const CONTACTOS_AUDITORIA = [
+  { nombre: 'Yaqueline Cano', cargo: 'Analista de Calidad', email: 'analista.calidad@crearte-sas.com' },
+  { nombre: 'Jasbleidy González', cargo: 'Producción', email: 'produccion.creartesas@gmail.com' },
+  { nombre: 'Walter Quintana', cargo: 'Dirección', email: 'walter.quintana@crearte-sas.com' },
+  { nombre: 'Integración', cargo: 'Integración', email: 'integracion.crearte@gmail.com' },
+];
+
 // Comprobación sintáctica básica del correo; la validez real la confirma el proveedor.
 export const emailValido = (valor) =>
   /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(valor || '').trim());

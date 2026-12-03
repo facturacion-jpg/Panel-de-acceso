@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { guardarAcompanamiento, eliminarAcompanamiento } from './db.js';
-import { enviarEmailJS, emailValido } from './email.js';
+import { enviarEmailJS, emailValido, CONTACTOS_AUDITORIA } from './email.js';
 
 // Campos de observación que pide el acompañamiento previo. Se conservan como texto
 // editable y se identifican con las mismas claves que se usarán en la auditoría final.
@@ -134,7 +134,8 @@ const construirHtmlCorreo = (registro, mensaje) => {
 export default function Acompanamiento({ usuario, registros, setRegistros, onVolver, triggerToast }) {
   const [form, setForm] = useState(crearFormulario);
   const [guardando, setGuardando] = useState(false);
-  const [correoDestino, setCorreoDestino] = useState(DESTINO_PREDETERMINADO);
+  const [correoDestino, setCorreoDestino] = useState('');
+  const [destinatariosSeleccionados, setDestinatariosSeleccionados] = useState([]);
   const [mensajeCorreo, setMensajeCorreo] = useState('');
   const [enviandoCorreo, setEnviandoCorreo] = useState(false);
   const [correoAbierto, setCorreoAbierto] = useState(false);
@@ -219,6 +220,8 @@ export default function Acompanamiento({ usuario, registros, setRegistros, onVol
     setRegistroCorreo(registro);
     setMensajeCorreo('');
     setErrorCorreo('');
+    setCorreoDestino('');
+    setDestinatariosSeleccionados([]);
     setCorreoAbierto(true);
   };
 
@@ -232,7 +235,9 @@ export default function Acompanamiento({ usuario, registros, setRegistros, onVol
   // Valida los destinatarios y solicita el envío a EmailJS.
   const enviarCorreo = async () => {
     const objetivo = registroCorreo || form;
-    const destinos = correoDestino.split(/[,;]+/).map((d) => d.trim()).filter(Boolean);
+    const escritos = correoDestino.split(/[,;]+/).map((d) => d.trim()).filter(Boolean);
+    const destinos = [...new Set([...destinatariosSeleccionados, ...escritos])];
+    if (destinos.length === 0) destinos.push(DESTINO_PREDETERMINADO);
 
     if (destinos.length === 0) {
       setErrorCorreo('Escribe al menos un destinatario.');
@@ -259,6 +264,8 @@ export default function Acompanamiento({ usuario, registros, setRegistros, onVol
       setCorreoAbierto(false);
       setRegistroCorreo(null);
       setMensajeCorreo('');
+      setCorreoDestino('');
+      setDestinatariosSeleccionados([]);
       triggerToast(`Acompañamiento enviado a ${destinos.join(', ')}`);
     } catch (error) {
       console.error('No fue posible enviar el acompañamiento por correo:', error);
@@ -484,12 +491,40 @@ export default function Acompanamiento({ usuario, registros, setRegistros, onVol
                   type="text"
                   value={correoDestino}
                   onChange={(e) => setCorreoDestino(e.target.value)}
-                  placeholder="correo@empresa.com"
+                  placeholder="Escribe otro correo o varios separados por coma"
                   className="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-xl p-2.5 focus:ring-2 focus:ring-indigo-500 outline-none placeholder:text-slate-400"
                 />
                 <p className="text-[11px] text-slate-400">
-                  Puedes escribir varios correos separados por coma (ej. calidad@empresa.com, jefe@empresa.com).
+                  Selecciona los mismos contactos de Auditorías o escribe otros correos. Si no eliges ninguno, se usará {DESTINO_PREDETERMINADO}.
                 </p>
+                <p className="text-[11px] text-slate-500 font-semibold uppercase tracking-wide pt-1">Contactos disponibles</p>
+                <div className="flex flex-col gap-1.5">
+                  {CONTACTOS_AUDITORIA.map((contacto) => {
+                    const seleccionado = destinatariosSeleccionados.includes(contacto.email);
+                    return (
+                      <button
+                        key={contacto.email}
+                        type="button"
+                        aria-pressed={seleccionado}
+                        onClick={() => setDestinatariosSeleccionados((actuales) => seleccionado
+                          ? actuales.filter((email) => email !== contacto.email)
+                          : [...actuales, contacto.email])}
+                        className={`flex items-center gap-3 px-3 py-2 rounded-xl border-2 text-left transition-all cursor-pointer ${
+                          seleccionado ? 'border-[#FFD600] bg-yellow-50' : 'border-slate-200 bg-white hover:border-slate-300'
+                        }`}
+                      >
+                        <span className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${
+                          seleccionado ? 'bg-[#FFD600] text-black' : 'bg-slate-100 text-slate-500'
+                        }`}>{contacto.nombre.charAt(0)}</span>
+                        <span className="flex-1 min-w-0">
+                          <span className="block text-sm font-bold text-slate-800">{contacto.nombre}<span className="text-slate-400 text-xs font-medium"> · {contacto.cargo}</span></span>
+                          <span className="block text-xs text-slate-400 truncate">{contacto.email}</span>
+                        </span>
+                        {seleccionado && <svg className="w-4 h-4 text-yellow-500 shrink-0" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd"/></svg>}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <div className="space-y-1.5">

@@ -4,6 +4,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { guardarEnFirestore, cargarDeFirestore, eliminarDeFirestore, esAdmin, cargarAcompanamientos } from './db.js';
 import { ADMIN_EMAIL, auth, db } from './firebase.js';
 import Acompanamiento from './Acompanamiento.jsx';
+import { CONTACTOS_AUDITORIA } from './email.js';
 
 // Identificadores de la plantilla de usada para enviar el resumen de auditoría.
 const EMAILJS_SERVICE_ID  = 'service_31xahnu';
@@ -2018,22 +2019,16 @@ function Auditoria({ usuario, tema, setTema }) {
                 <input
                   type="email"
                   placeholder="Escribe un correo..."
-                  value={emailDestinatarios.filter(e => !['analista.calidad@crearte-sas.com','produccion.creartesas@gmail.com','walter.quintana@crearte-sas.com','integracion.crearte@gmail.com'].includes(e)).join('')}
+                  value={emailDestinatarios.filter(e => !CONTACTOS_AUDITORIA.some(contacto => contacto.email === e)).join('')}
                   onChange={(e) => {
-                    const presets = ['analista.calidad@crearte-sas.com','produccion.creartesas@gmail.com','walter.quintana@crearte-sas.com','integracion.crearte@gmail.com'];
                     const val = e.target.value;
-                    setEmailDestinatarios(prev => [...prev.filter(x => presets.includes(x)), ...(val ? [val] : [])]);
+                    setEmailDestinatarios(prev => [...prev.filter(x => CONTACTOS_AUDITORIA.some(contacto => contacto.email === x)), ...(val ? [val] : [])]);
                   }}
                   className="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-xl p-2.5 focus:ring-2 focus:ring-indigo-500 outline-none placeholder:text-slate-400"
                 />
                 <p className="text-[11px] text-slate-400 font-medium uppercase tracking-wide">O selecciona contactos</p>
                 <div className="flex flex-col gap-1.5">
-                  {[
-                    { nombre: 'Yaqueline Cano', cargo: 'Analista de Calidad', email: 'analista.calidad@crearte-sas.com' },
-                    { nombre: 'Jasbleidy González', cargo: 'Producción', email: 'produccion.creartesas@gmail.com' },
-                    { nombre: 'Walter Quintana', cargo: 'Dirección', email: 'walter.quintana@crearte-sas.com' },
-                    { nombre: 'Integración', cargo: 'Integración', email: 'integracion.crearte@gmail.com' },
-                  ].map((c) => {
+                  {CONTACTOS_AUDITORIA.map((c) => {
                     const sel = emailDestinatarios.includes(c.email);
                     return (
                       <button
