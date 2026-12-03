@@ -317,11 +317,23 @@ export default function AdminRegistros() {
 
   useEffect(() => {
     if (!registroSeleccionado) return undefined;
+    const overflowAnterior = document.body.style.overflow;
+    const paddingAnterior = document.body.style.paddingRight;
+    const overflowRaizAnterior = document.documentElement.style.overflow;
+    const anchoBarra = window.innerWidth - document.documentElement.clientWidth;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    if (anchoBarra > 0) document.body.style.paddingRight = `${anchoBarra}px`;
     const cerrarConEscape = (event) => {
       if (event.key === 'Escape') setRegistroSeleccionado(null);
     };
     window.addEventListener('keydown', cerrarConEscape);
-    return () => window.removeEventListener('keydown', cerrarConEscape);
+    return () => {
+      window.removeEventListener('keydown', cerrarConEscape);
+      document.body.style.overflow = overflowAnterior;
+      document.body.style.paddingRight = paddingAnterior;
+      document.documentElement.style.overflow = overflowRaizAnterior;
+    };
   }, [registroSeleccionado]);
 
   return <section className="admin-records">
@@ -339,8 +351,7 @@ export default function AdminRegistros() {
         <p>{appId === 'cotizador_muestras' ? `Descripción: ${item.description || '—'} · Tipo: ${item.type || '—'} · Líneas: ${item.lines?.length || 0}` : `Registrado por: ${appId === 'crearte' ? item.auditor || '—' : item.ownerEmail || '—'}`}</p>
         <div className="admin-record-actions">
           <button type="button" className="admin-summary-button" onClick={() => setRegistroSeleccionado({ item, registro })} aria-label="Ver resumen del registro" title="Ver resumen">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
-            Ver resumen
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
           </button>
           <RegistroExpandible registro={registro} appId={appId} recordType={item.recordType} />
         </div>
