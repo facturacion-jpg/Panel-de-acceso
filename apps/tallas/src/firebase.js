@@ -16,3 +16,8 @@ const firebaseApp = getApps().length ? getApp() : initializeApp(config);
 export const auth = getAuth(firebaseApp);
 export const db = initializeFirestore(firebaseApp, { experimentalForceLongPolling: true });
 export const ADMIN_EMAIL = 'grupocontable2130@gmail.com';
+export const TALLAS_ADMIN_EMAILS = [
+  'grupocontable2130@gmail.com',
+  'analista.calidad@crearte-sas.com',
+  'analista@crearte-sas.com',
+];

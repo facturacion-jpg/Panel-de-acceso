@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, onSnapshot } from 'firebase/firestore';
-import { ADMIN_EMAIL, auth, db } from './firebase.js';
+import { TALLAS_ADMIN_EMAILS, auth, db } from './firebase.js';
 
 export default function AuthGate({ children }) {
   const [estado, setEstado] = useState('verificando');
@@ -20,7 +20,7 @@ export default function AuthGate({ children }) {
         return;
       }
 
-      if (cuenta.email.toLowerCase() === ADMIN_EMAIL) {
+      if (TALLAS_ADMIN_EMAILS.includes(cuenta.email.trim().toLowerCase())) {
         setEstado('permitido');
         setMensaje('');
         return;

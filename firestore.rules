@@ -10,6 +10,15 @@ service cloud.firestore {
         && request.auth.token.email == 'grupocontable2130@gmail.com';
     }
 
+    function isTallasAdmin() {
+      return signedIn()
+        && request.auth.token.email in [
+          'grupocontable2130@gmail.com',
+          'analista.calidad@crearte-sas.com',
+          'analista@crearte-sas.com'
+        ];
+    }
+
     function hasAppAccess(appId) {
       return signedIn()
         && exists(/databases/$(database)/documents/app_access/$(request.auth.token.email))
@@ -60,10 +69,16 @@ service cloud.firestore {
     // a ese aplicativo. Telas conserva el aislamiento por propietario.
     match /app_records/{recordId} {
       allow get, list: if isAccessAdmin()
+        || (isTallasAdmin() && resource.data.appId == 'tallas')
         || (signedIn()
           && ((resource.data.appId == 'tallas' && hasAppAccess('tallas'))
             || (resource.data.ownerUid == request.auth.uid && hasAppAccess(resource.data.appId))));
       allow create: if isAccessAdmin()
+        || (isTallasAdmin()
+          && request.resource.data.appId == 'tallas'
+          && request.resource.data.recordType in ['set', 'plan']
+          && request.resource.data.ownerUid == request.auth.uid
+          && request.resource.data.ownerEmail == request.auth.token.email)
         || (signedIn()
           && request.resource.data.ownerUid == request.auth.uid
           && request.resource.data.ownerEmail == request.auth.token.email
@@ -71,6 +86,10 @@ service cloud.firestore {
           && hasAppAccess(request.resource.data.appId)
           && request.resource.data.recordType in ['set', 'plan', 'inspection']);
       allow update: if isAccessAdmin()
+        || (isTallasAdmin()
+          && resource.data.appId == 'tallas'
+          && request.resource.data.appId == 'tallas'
+          && request.resource.data.recordType == resource.data.recordType)
         || (signedIn()
           && request.resource.data.appId == resource.data.appId
           && request.resource.data.recordType == resource.data.recordType
@@ -82,6 +101,7 @@ service cloud.firestore {
               && request.resource.data.ownerUid == request.auth.uid
               && request.resource.data.ownerEmail == request.auth.token.email)));
       allow delete: if isAccessAdmin()
+        || (isTallasAdmin() && resource.data.appId == 'tallas')
         || (signedIn()
           && ((resource.data.appId == 'tallas' && hasAppAccess('tallas'))
             || (resource.data.ownerUid == request.auth.uid && hasAppAccess(resource.data.appId))));
