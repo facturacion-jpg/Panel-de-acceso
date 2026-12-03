@@ -21,15 +21,16 @@ const crearFormulario = () => ({
   empaque: '',
   insumos: '',
   segundas: '',
+  observacionesGenerales: '',
   id: '',
   creadoEn: '',
   _firestoreId: '',
 });
 
-const resumen = (registro) =>
-  CAMPOS.map((campo) => registro[campo.key] && `${campo.label}: ${registro[campo.key]}`)
-    .filter(Boolean)
-    .join(' · ');
+const resumen = (registro) => [
+  ...CAMPOS.map((campo) => registro[campo.key] && `${campo.label}: ${registro[campo.key]}`),
+  registro.observacionesGenerales && `Observaciones generales: ${registro.observacionesGenerales}`,
+].filter(Boolean).join(' · ');
 
 // Destinatario operativo que se propone al abrir el correo (se puede cambiar).
 const DESTINO_PREDETERMINADO = '10ALNORTESAS@GMAIL.COM';
@@ -355,6 +356,17 @@ export default function Acompanamiento({ usuario, registros, setRegistros, onVol
               />
             </div>
           ))}
+          <div className="space-y-1.5 md:col-span-2">
+            <label className="text-xs font-bold text-slate-600 uppercase">Observaciones generales</label>
+            <textarea
+              name="observacionesGenerales"
+              rows={3}
+              placeholder="Escribe observaciones adicionales del acompañamiento..."
+              value={form.observacionesGenerales || ''}
+              onChange={handleChange}
+              className="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-xl p-2.5 focus:ring-2 focus:ring-indigo-500 outline-none resize-y"
+            />
+          </div>
         </div>
 
         <div className="px-4 sm:px-6 pb-4 sm:pb-6 flex flex-wrap gap-2">

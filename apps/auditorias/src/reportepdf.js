@@ -213,6 +213,20 @@ export async function generarPdfAuditoria(registro) {
     [['AQL mayores', registro.aqlMayores || '-'], ['AQL menores', registro.aqlMenores || '-']]
   ]);
 
+  if (registro.acompanamientoPrevio) {
+    const previo = registro.acompanamientoPrevio;
+    seccion(`ACOMPAÑAMIENTO PREVIO · ${previo.fecha || 'Sin fecha'}`);
+    filasClaveValor([
+      [['Referencia', previo.referencia || registro.referencia || '-'], ['Lote', previo.loteNum || registro.loteNum || '-']],
+      [['Apariencia', previo.observaciones?.apariencia || '-'], ['Verificación', previo.verificacion?.apariencia || '-']],
+      [['Medidas', previo.observaciones?.medidas || '-'], ['Verificación', previo.verificacion?.medidas || '-']],
+      [['Empaque', previo.observaciones?.empaque || '-'], ['Verificación', previo.verificacion?.empaque || '-']],
+      [['Insumos', previo.observaciones?.insumos || '-'], ['Verificación', previo.verificacion?.insumos || '-']],
+      [['Segundas', previo.observaciones?.segundas || '-'], ['Verificación', previo.verificacion?.segundas || '-']],
+      [['Observaciones generales', previo.observacionesGenerales || 'Sin observaciones generales', C.ink]]
+    ]);
+  }
+
   // Muestra la letra código, tamaño de muestra y umbrales de aceptación y rechazo.
   seccion('PLAN DE MUESTREO (ISO 2859-1)');
   cajasDato([

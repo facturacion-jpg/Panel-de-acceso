@@ -80,6 +80,15 @@ h1 { font-size: 1.5rem; margin: 8px 0 2px; letter-spacing: -0.01em; }
 .admin-record-tabs button.selected { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
 .admin-record-list { display: grid; gap: 10px; }
 .admin-record-card { padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.admin-record-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.admin-record-modal-backdrop { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 18px; background: rgba(15, 23, 42, .62); }
+.admin-record-modal { width: min(900px, 100%); max-height: min(88vh, 900px); overflow: hidden; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--text); box-shadow: 0 24px 80px rgba(0,0,0,.28); }
+.admin-record-modal-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 18px 20px; border-bottom: 1px solid var(--line); }
+.admin-record-modal-header h3 { margin: 0 0 6px; }
+.admin-record-modal-header p { margin: 0; color: var(--muted); font-size: .88rem; }
+.admin-record-modal-close { flex: 0 0 auto; border: 0; background: transparent; color: var(--text); font-size: 26px; line-height: 1; cursor: pointer; }
+.admin-record-modal-body { padding: 18px 20px; overflow: auto; }
+.admin-record-modal-body > p { margin: 0 0 12px; color: var(--muted); }
 .admin-record-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px; }
 .admin-record-heading span, .admin-record-card p { color: var(--muted); font-size: .86rem; }
 .admin-data-disclosure { margin-top: 10px; }

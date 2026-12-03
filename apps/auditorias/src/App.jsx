@@ -414,6 +414,7 @@ function Auditoria({ usuario, tema, setTema }) {
           id: acompanamientoActual.id,
           _firestoreId: acompanamientoActual._firestoreId || '',
           fecha: acompanamientoActual.fecha || '',
+          observacionesGenerales: acompanamientoActual.observacionesGenerales || '',
           referencia: acompanamientoActual.referencia || '',
           loteNum: acompanamientoActual.loteNum || '',
           observaciones: Object.fromEntries(CAMPOS_ACOMPANAMIENTO.map(campo =>
@@ -782,6 +783,11 @@ function Auditoria({ usuario, tema, setTema }) {
             <td class="encabezado">Porcentaje Segundas</td>
             <td colspan="3" style="font-weight:bold;color:#4F46E5;">${registro.segundas?.porcentaje || '0.00%'}</td>
           </tr>
+          ${registro.acompanamientoPrevio ? `
+          <tr><td colspan="4" class="seccion">ACOMPAÑAMIENTO PREVIO · ${registro.acompanamientoPrevio.fecha || 'Sin fecha'}</td></tr>
+          <tr><td class="encabezado">Referencia</td><td>${registro.acompanamientoPrevio.referencia || registro.referencia || ''}</td><td class="encabezado">Lote</td><td>${registro.acompanamientoPrevio.loteNum || registro.loteNum || ''}</td></tr>
+          ${['apariencia','medidas','empaque','insumos','segundas'].map((campo) => `<tr><td class="encabezado">${campo}</td><td>${registro.acompanamientoPrevio.observaciones?.[campo] || 'Sin observación'}</td><td class="encabezado">Verificación</td><td>${registro.acompanamientoPrevio.verificacion?.[campo] || 'Sin verificar'}</td></tr>`).join('')}
+          <tr><td class="encabezado">Observaciones generales</td><td colspan="3">${registro.acompanamientoPrevio.observacionesGenerales || 'Sin observaciones generales'}</td></tr>` : ''}
           <tr><td colspan="4"></td></tr>
           <tr><td colspan="4" class="seccion">OBSERVACIONES</td></tr>
           <tr>
@@ -1226,6 +1232,12 @@ function Auditoria({ usuario, tema, setTema }) {
                       </div>
                     </div>
                   ))}
+                </div>
+                <div className="border border-indigo-200 bg-indigo-50/60 rounded-xl p-3">
+                  <p className="text-xs font-bold text-indigo-800 uppercase mb-1">Observaciones generales</p>
+                  <p className="text-sm text-slate-800 whitespace-pre-wrap break-words">
+                    {acompanamientoActual.observacionesGenerales || 'Sin observaciones generales.'}
+                  </p>
                 </div>
               </div>
             )}
@@ -1901,6 +1913,23 @@ function Auditoria({ usuario, tema, setTema }) {
 
               {/* 4. Comentarios, Fotos y Correo */}
               <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3 text-xs">
+                {registroVisualizar.acompanamientoPrevio && (
+                  <section className="bg-white p-3 rounded-lg border border-indigo-200 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold text-indigo-800">Acompañamiento previo · Ref. {registroVisualizar.acompanamientoPrevio.referencia || registroVisualizar.referencia || '—'} · Lote {registroVisualizar.acompanamientoPrevio.loteNum || registroVisualizar.loteNum || '—'}</span>
+                      <span className="text-slate-500">Fecha: {registroVisualizar.acompanamientoPrevio.fecha || 'Sin fecha'}</span>
+                    </div>
+                    <div className="grid sm:grid-cols-2 gap-2">
+                      {CAMPOS_ACOMPANAMIENTO.map((campo) => (
+                        <div key={campo.key} className="border border-slate-100 rounded p-2">
+                          <strong className="block text-slate-700">{campo.label} · {registroVisualizar.acompanamientoPrevio.verificacion?.[campo.key] === 'si' ? 'Realizado' : registroVisualizar.acompanamientoPrevio.verificacion?.[campo.key] === 'no' ? 'No realizado' : 'Sin verificar'}</strong>
+                          <span className="whitespace-pre-wrap">{registroVisualizar.acompanamientoPrevio.observaciones?.[campo.key] || 'Sin observación'}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <div><strong className="block text-slate-700">Observaciones generales</strong><p className="whitespace-pre-wrap">{registroVisualizar.acompanamientoPrevio.observacionesGenerales || 'Sin observaciones generales.'}</p></div>
+                  </section>
+                )}
                 <div>
                   <span className="font-bold text-slate-700 block mb-1">Comentarios / Observaciones:</span>
                   <p className="text-slate-600 italic bg-white p-2.5 rounded-lg border border-slate-200">

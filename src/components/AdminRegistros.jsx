@@ -255,6 +255,7 @@ export default function AdminRegistros() {
   const [registros, setRegistros] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
+  const [registroSeleccionado, setRegistroSeleccionado] = useState(null);
 
   useEffect(() => {
     let vigente = true;
@@ -327,8 +328,35 @@ export default function AdminRegistros() {
       return <article className="admin-record-card" key={item.id}>
         <div className="admin-record-heading"><strong>{resumen(appId === 'tallas' ? { ...item.record, recordType: item.recordType } : item, appId)}</strong><span>{fechaDe(item, appId)}</span></div>
         <p>{appId === 'cotizador_muestras' ? `Descripción: ${item.description || '—'} · Tipo: ${item.type || '—'} · Líneas: ${item.lines?.length || 0}` : `Registrado por: ${appId === 'crearte' ? item.auditor || '—' : item.ownerEmail || '—'}`}</p>
-        <RegistroExpandible registro={registro} appId={appId} recordType={item.recordType} />
+        <div className="admin-record-actions">
+          <button type="button" className="admin-data-toggle" onClick={() => setRegistroSeleccionado({ item, registro })} aria-label="Ver resumen del registro" title="Ver resumen">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+            Ver resumen
+          </button>
+          <RegistroExpandible registro={registro} appId={appId} recordType={item.recordType} />
+        </div>
       </article>;
     })}</div>
+    {registroSeleccionado && (
+      <div className="admin-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setRegistroSeleccionado(null); }}>
+        <section className="admin-record-modal" role="dialog" aria-modal="true" aria-labelledby="admin-record-modal-title">
+          <header className="admin-record-modal-header">
+            <div><h3 id="admin-record-modal-title">Resumen del registro</h3><p>{resumen(appId === 'tallas' ? { ...registroSeleccionado.registro, recordType: registroSeleccionado.item.recordType } : registroSeleccionado.item, appId)}</p></div>
+            <button type="button" className="admin-record-modal-close" onClick={() => setRegistroSeleccionado(null)} aria-label="Cerrar">×</button>
+          </header>
+          <div className="admin-record-modal-body">
+            <p><strong>Fecha:</strong> {fechaDe(registroSeleccionado.item, appId)}</p>
+            {appId === 'crearte' && registroSeleccionado.registro.acompanamientoPrevio && (
+              <section className="admin-data-group">
+                <h4>Observaciones del acompañamiento · Ref. {registroSeleccionado.registro.acompanamientoPrevio.referencia || registroSeleccionado.registro.referencia || '—'} · Lote {registroSeleccionado.registro.acompanamientoPrevio.loteNum || registroSeleccionado.registro.loteNum || '—'}</h4>
+                <p>Fecha: {registroSeleccionado.registro.acompanamientoPrevio.fecha || 'Sin fecha'}</p>
+                <DatosObjeto valor={{ ...registroSeleccionado.registro.acompanamientoPrevio.observaciones, observacionesGenerales: registroSeleccionado.registro.acompanamientoPrevio.observacionesGenerales, verificacion: registroSeleccionado.registro.acompanamientoPrevio.verificacion }} />
+              </section>
+            )}
+            <DatosRegistro registro={registroSeleccionado.registro} appId={appId} recordType={registroSeleccionado.item.recordType} />
+          </div>
+        </section>
+      </div>
+    )}
   </section>;
 }
