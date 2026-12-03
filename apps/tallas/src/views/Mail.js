@@ -33,8 +33,9 @@ function Mail({s,por,close}){
  const notesLabel=s.fin==='rechazado'?'Motivo':'Observaciones';
  const units=s.unid===undefined||s.unid===null||s.unid===''?'—':s.unid;
  const date=fd(s.finF);
- const fields=[['Unidades enviadas',units],[notesLabel,reason],['Referencia',s.ref],['OC',s.oc],['Marca',s.marca],['Fecha',date],['Diligenciado por',por]];
- const message=`Estado: ${status}\nUnidades enviadas: ${units}\n${notesLabel}: ${reason}\n\nReferencia: ${s.ref}\nOC: ${s.oc}\nMarca: ${s.marca}\nFecha: ${date}\nDiligenciado por: ${por}`;
+ const webReason=s.webObs?.trim()||'Sin observaciones registradas en auditoría web';
+ const fields=[['Unidades enviadas',units],[notesLabel,reason],['Observaciones auditoría web',webReason],['Referencia',s.ref],['OC',s.oc],['Marca',s.marca],['Fecha',date],['Diligenciado por',por]];
+ const message=`Estado: ${status}\nUnidades enviadas: ${units}\n${notesLabel}: ${reason}\nObservaciones auditoría web: ${webReason}\n\nReferencia: ${s.ref}\nOC: ${s.oc}\nMarca: ${s.marca}\nFecha: ${date}\nDiligenciado por: ${por}`;
  const htmlBody=`<div style="margin:0;padding:32px 12px;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#1f2937">
  <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">Resultado de auditoría para la referencia ${escapeHtml(s.ref)}: ${escapeHtml(status)}.</div>
  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;max-width:900px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden">

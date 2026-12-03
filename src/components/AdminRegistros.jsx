@@ -43,6 +43,7 @@ const ETIQUETAS = {
   marca: 'Marca',
   colores: 'Colores',
   web: 'Auditoría web',
+  webObs: 'Observaciones de auditoría web',
   webF: 'Fecha auditoría web',
   fin: 'Auditoría final',
   finF: 'Fecha auditoría final',
@@ -255,7 +256,6 @@ export default function AdminRegistros() {
   const [registros, setRegistros] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
-  const [registroSeleccionado, setRegistroSeleccionado] = useState(null);
 
   useEffect(() => {
     let vigente = true;
@@ -315,27 +315,6 @@ export default function AdminRegistros() {
     return () => { vigente = false; unsubscribe(); };
   }, [appId]);
 
-  useEffect(() => {
-    if (!registroSeleccionado) return undefined;
-    const overflowAnterior = document.body.style.overflow;
-    const paddingAnterior = document.body.style.paddingRight;
-    const overflowRaizAnterior = document.documentElement.style.overflow;
-    const anchoBarra = window.innerWidth - document.documentElement.clientWidth;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
-    if (anchoBarra > 0) document.body.style.paddingRight = `${anchoBarra}px`;
-    const cerrarConEscape = (event) => {
-      if (event.key === 'Escape') setRegistroSeleccionado(null);
-    };
-    window.addEventListener('keydown', cerrarConEscape);
-    return () => {
-      window.removeEventListener('keydown', cerrarConEscape);
-      document.body.style.overflow = overflowAnterior;
-      document.body.style.paddingRight = paddingAnterior;
-      document.documentElement.style.overflow = overflowRaizAnterior;
-    };
-  }, [registroSeleccionado]);
-
   return <section className="admin-records">
     <div className="admin-record-tabs" aria-label="Registros por aplicativo">
       {MODULOS.map((modulo) => <button key={modulo.id} type="button" className={appId === modulo.id ? 'selected' : ''} onClick={() => setAppId(modulo.id)}>{modulo.nombre}</button>)}
@@ -349,57 +328,8 @@ export default function AdminRegistros() {
       return <article className="admin-record-card" key={item.id}>
         <div className="admin-record-heading"><strong>{resumen(appId === 'tallas' ? { ...item.record, recordType: item.recordType } : item, appId)}</strong><span>{fechaDe(item, appId)}</span></div>
         <p>{appId === 'cotizador_muestras' ? `Descripción: ${item.description || '—'} · Tipo: ${item.type || '—'} · Líneas: ${item.lines?.length || 0}` : `Registrado por: ${appId === 'crearte' ? item.auditor || '—' : item.ownerEmail || '—'}`}</p>
-        <div className="admin-record-actions">
-          <button type="button" className="admin-summary-button" onClick={() => setRegistroSeleccionado({ item, registro })} aria-label="Ver resumen del registro" title="Ver resumen">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
-          </button>
-          <RegistroExpandible registro={registro} appId={appId} recordType={item.recordType} />
-        </div>
+        <RegistroExpandible registro={registro} appId={appId} recordType={item.recordType} />
       </article>;
     })}</div>
-    {registroSeleccionado && (
-      <div className="admin-record-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setRegistroSeleccionado(null); }}>
-        <section className="admin-record-modal" role="dialog" aria-modal="true" aria-labelledby="admin-record-modal-title">
-          <header className="admin-record-modal-header">
-            <div className="admin-record-modal-title-wrap">
-              <span className="admin-record-modal-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></span>
-              <div><span className="admin-modal-eyebrow">Detalle del registro</span><h3 id="admin-record-modal-title">{registroSeleccionado.registro.referencia ? `Referencia ${registroSeleccionado.registro.referencia}` : 'Resumen del registro'}</h3><p>{resumen(appId === 'tallas' ? { ...registroSeleccionado.registro, recordType: registroSeleccionado.item.recordType } : registroSeleccionado.item, appId)}</p></div>
-            </div>
-            <button type="button" className="admin-record-modal-close" onClick={() => setRegistroSeleccionado(null)} aria-label="Cerrar">×</button>
-          </header>
-          <div className="admin-record-modal-body">
-            {appId === 'crearte' ? (
-              <>
-                <div className="admin-summary-facts">
-                  <div><span>Fecha auditoría final</span><strong>{fechaDe(registroSeleccionado.item, appId)}</strong></div>
-                  <div><span>Referencia</span><strong>{registroSeleccionado.registro.referencia || '—'}</strong></div>
-                  <div><span>Lote</span><strong>{registroSeleccionado.registro.loteNum || '—'}</strong></div>
-                  <div><span>Resultado</span><strong><Valor valor={registroSeleccionado.registro.decision?.estado || registroSeleccionado.registro.decision} campo="decision" /></strong></div>
-                </div>
-                <section className="admin-summary-observation">
-                  <h4>Observaciones de auditoría final</h4>
-                  <p>{registroSeleccionado.registro.comentarios || 'Esta auditoría no tiene observaciones generales.'}</p>
-                </section>
-              </>
-            ) : <p className="admin-record-date"><strong>Fecha del registro:</strong> {fechaDe(registroSeleccionado.item, appId)}</p>}
-            {appId === 'crearte' && registroSeleccionado.registro.acompanamientoPrevio && (
-              <section className="admin-summary-observation admin-summary-history">
-                <div className="admin-summary-section-heading"><div><span className="admin-modal-eyebrow">{registroSeleccionado.registro.acompanamientoPrevio.referencia || registroSeleccionado.registro.referencia || 'Referencia'} · Lote {registroSeleccionado.registro.acompanamientoPrevio.loteNum || registroSeleccionado.registro.loteNum || '—'}</span><h4>Observaciones del acompañamiento</h4></div><span className="admin-date-pill">{registroSeleccionado.registro.acompanamientoPrevio.fecha || 'Sin fecha'}</span></div>
-                <div className="admin-observation-grid">
-                  {Object.entries(registroSeleccionado.registro.acompanamientoPrevio.observaciones || {}).map(([campo, valor]) => (
-                    <div key={campo}><span>{etiqueta(campo)}</span><p>{valor || 'Sin observación'}</p><small>{registroSeleccionado.registro.acompanamientoPrevio.verificacion?.[campo] === 'si' ? 'Realizado' : registroSeleccionado.registro.acompanamientoPrevio.verificacion?.[campo] === 'no' ? 'No realizado' : 'Sin verificar'}</small></div>
-                  ))}
-                </div>
-                <div className="admin-summary-general"><span>Observaciones generales</span><p>{registroSeleccionado.registro.acompanamientoPrevio.observacionesGenerales || 'Sin observaciones generales.'}</p></div>
-              </section>
-            )}
-            {appId === 'crearte' && !registroSeleccionado.registro.acompanamientoPrevio && (
-              <section className="admin-summary-observation"><h4>Acompañamiento previo</h4><p>No hay un acompañamiento previo vinculado a esta auditoría.</p></section>
-            )}
-            {appId !== 'crearte' && <DatosRegistro registro={registroSeleccionado.registro} appId={appId} recordType={registroSeleccionado.item.recordType} />}
-          </div>
-        </section>
-      </div>
-    )}
   </section>;
 }

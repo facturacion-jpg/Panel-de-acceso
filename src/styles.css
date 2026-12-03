@@ -80,41 +80,6 @@ h1 { font-size: 1.5rem; margin: 8px 0 2px; letter-spacing: -0.01em; }
 .admin-record-tabs button.selected { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
 .admin-record-list { display: grid; gap: 10px; }
 .admin-record-card { padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
-.admin-record-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
-.admin-summary-button { display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid transparent; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; transition: color .16s, border-color .16s, background .16s; }
-.admin-summary-button:hover { border-color: var(--line); background: var(--off-bg); color: var(--text); }
-.admin-summary-button:focus-visible, .admin-record-modal-close:focus-visible { outline: 3px solid #818cf8; outline-offset: 2px; }
-.admin-record-modal-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 18px; background: rgba(15, 23, 42, .64); backdrop-filter: blur(5px); overscroll-behavior: contain; animation: admin-modal-fade .16s ease-out; }
-.admin-record-modal { width: min(900px, 100%); max-height: min(88vh, 900px); overflow: hidden; display: flex; flex-direction: column; border: 1px solid rgba(255,255,255,.55); border-radius: 20px; background: var(--surface); color: var(--text); box-shadow: 0 28px 90px rgba(15,23,42,.3); overscroll-behavior: contain; touch-action: pan-y; animation: admin-modal-rise .2s ease-out; }
-.admin-record-modal-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 20px 23px; border-bottom: 1px solid var(--line); background: linear-gradient(135deg, var(--surface), var(--off-bg)); }
-.admin-record-modal-title-wrap { display: flex; align-items: flex-start; gap: 13px; min-width: 0; }
-.admin-record-modal-title-wrap h3 { margin: 3px 0 5px; font-size: 1.2rem; }
-.admin-record-modal-title-wrap p { margin: 0; color: var(--muted); font-size: .86rem; }
-.admin-record-modal-icon { display: grid; place-items: center; width: 42px; height: 42px; flex: 0 0 42px; border: 1px solid #c7d2fe; border-radius: 13px; background: #eef2ff; color: #4338ca; }
-.admin-modal-eyebrow { color: #6366f1; font-size: .68rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
-.admin-record-modal-close { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--muted); font-size: 23px; line-height: 1; cursor: pointer; }
-.admin-record-modal-close:hover { color: var(--text); background: var(--off-bg); }
-.admin-record-modal-body { display: grid; gap: 15px; padding: 20px 23px 23px; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
-.admin-record-modal-body > p { margin: 0; color: var(--muted); }
-.admin-summary-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
-.admin-summary-facts > div { display: grid; align-content: start; gap: 5px; min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
-.admin-summary-facts span, .admin-observation-grid > div > span, .admin-summary-general > span { color: var(--muted); font-size: .68rem; font-weight: 780; letter-spacing: .055em; text-transform: uppercase; }
-.admin-summary-facts strong { font-size: .9rem; overflow-wrap: anywhere; }
-.admin-summary-observation { overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
-.admin-summary-observation > h4 { margin: 0; padding: 11px 14px; border-bottom: 1px solid var(--line); background: var(--off-bg); font-size: .78rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
-.admin-summary-observation > p { margin: 0; padding: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.admin-summary-history { padding: 14px; }
-.admin-summary-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
-.admin-summary-section-heading h4 { margin-top: 3px; padding: 0; border: 0; background: transparent; font-size: .92rem; letter-spacing: 0; text-transform: none; }
-.admin-date-pill { flex: 0 0 auto; padding: 6px 10px; border: 1px solid #c7d2fe; border-radius: 999px; background: #eef2ff; color: #3730a3; font-size: .76rem; font-weight: 750; }
-.admin-observation-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; padding-top: 12px; }
-.admin-observation-grid > div, .admin-summary-general { min-width: 0; padding: 11px 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--bg); }
-.admin-observation-grid p, .admin-summary-general p { margin: 5px 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .88rem; }
-.admin-observation-grid small { color: var(--muted); font-size: .72rem; font-weight: 700; }
-.admin-record-date { padding: 12px; border-radius: 11px; background: var(--off-bg); }
-@keyframes admin-modal-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes admin-modal-rise { from { opacity: .7; transform: translateY(8px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
-@media (max-width: 620px) { .admin-record-modal-backdrop { padding: 10px; } .admin-record-modal { max-height: 92vh; border-radius: 16px; } .admin-record-modal-header, .admin-record-modal-body { padding-right: 15px; padding-left: 15px; } .admin-summary-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .admin-observation-grid { grid-template-columns: 1fr; } .admin-summary-section-heading { align-items: flex-start; flex-direction: column; } }
 .admin-record-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px; }
 .admin-record-heading span, .admin-record-card p { color: var(--muted); font-size: .86rem; }
 .admin-data-disclosure { margin-top: 10px; }

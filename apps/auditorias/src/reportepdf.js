@@ -223,7 +223,6 @@ export async function generarPdfAuditoria(registro) {
       [['Empaque', previo.observaciones?.empaque || '-'], ['Verificación', previo.verificacion?.empaque || '-']],
       [['Insumos', previo.observaciones?.insumos || '-'], ['Verificación', previo.verificacion?.insumos || '-']],
       [['Segundas', previo.observaciones?.segundas || '-'], ['Verificación', previo.verificacion?.segundas || '-']],
-      [['Observaciones generales', previo.observacionesGenerales || 'Sin observaciones generales', C.ink]]
     ]);
   }
 

@@ -414,7 +414,6 @@ function Auditoria({ usuario, tema, setTema }) {
           id: acompanamientoActual.id,
           _firestoreId: acompanamientoActual._firestoreId || '',
           fecha: acompanamientoActual.fecha || '',
-          observacionesGenerales: acompanamientoActual.observacionesGenerales || '',
           referencia: acompanamientoActual.referencia || '',
           loteNum: acompanamientoActual.loteNum || '',
           observaciones: Object.fromEntries(CAMPOS_ACOMPANAMIENTO.map(campo =>
@@ -787,7 +786,7 @@ function Auditoria({ usuario, tema, setTema }) {
           <tr><td colspan="4" class="seccion">ACOMPAÑAMIENTO PREVIO · ${registro.acompanamientoPrevio.fecha || 'Sin fecha'}</td></tr>
           <tr><td class="encabezado">Referencia</td><td>${registro.acompanamientoPrevio.referencia || registro.referencia || ''}</td><td class="encabezado">Lote</td><td>${registro.acompanamientoPrevio.loteNum || registro.loteNum || ''}</td></tr>
           ${['apariencia','medidas','empaque','insumos','segundas'].map((campo) => `<tr><td class="encabezado">${campo}</td><td>${registro.acompanamientoPrevio.observaciones?.[campo] || 'Sin observación'}</td><td class="encabezado">Verificación</td><td>${registro.acompanamientoPrevio.verificacion?.[campo] || 'Sin verificar'}</td></tr>`).join('')}
-          <tr><td class="encabezado">Observaciones generales</td><td colspan="3">${registro.acompanamientoPrevio.observacionesGenerales || 'Sin observaciones generales'}</td></tr>` : ''}
+          ` : ''}
           <tr><td colspan="4"></td></tr>
           <tr><td colspan="4" class="seccion">OBSERVACIONES</td></tr>
           <tr>
@@ -1232,12 +1231,6 @@ function Auditoria({ usuario, tema, setTema }) {
                       </div>
                     </div>
                   ))}
-                </div>
-                <div className="border border-indigo-200 bg-indigo-50/60 rounded-xl p-3">
-                  <p className="text-xs font-bold text-indigo-800 uppercase mb-1">Observaciones generales</p>
-                  <p className="text-sm text-slate-800 whitespace-pre-wrap break-words">
-                    {acompanamientoActual.observacionesGenerales || 'Sin observaciones generales.'}
-                  </p>
                 </div>
               </div>
             )}
@@ -1927,7 +1920,6 @@ function Auditoria({ usuario, tema, setTema }) {
                         </div>
                       ))}
                     </div>
-                    <div><strong className="block text-slate-700">Observaciones generales</strong><p className="whitespace-pre-wrap">{registroVisualizar.acompanamientoPrevio.observacionesGenerales || 'Sin observaciones generales.'}</p></div>
                   </section>
                 )}
                 <div>
