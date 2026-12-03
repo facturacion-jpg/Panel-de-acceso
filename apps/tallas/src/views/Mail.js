@@ -11,6 +11,7 @@ const CONTACTS=[
  {nombre:'Estefanía Buriticá',cargo:'Calidad',email:'Estefania.buritica@crearte-sas.com'},
  {nombre:'Walter Quintana',cargo:'Dirección',email:'walter.quintana@crearte-sas.com'},
  {nombre:'Analista',cargo:'Analista de calidad',email:'analista@crearte-sas.com'},
+ {nombre:'Comercial',cargo:'Comercial',email:'Comercial@crearte-sas.com'},
 ];
 const DEFAULT_RECIPIENTS=CONTACTS.map(c=>c.email);
 const separarCorreos=value=>String(value||'').split(/[,;\s]+/).map(correo=>correo.trim()).filter(Boolean);
@@ -20,7 +21,7 @@ function Mail({s,por,close}){
  const [sending,setSending]=useState(false);
  const [result,setResult]=useState('');
  const [error,setError]=useState('');
- const [selected,setSelected]=useLS('tallas:emailRecipients',DEFAULT_RECIPIENTS);
+ const [selected,setSelected]=useLS('tallas:emailRecipients:v2',DEFAULT_RECIPIENTS);
  const [extra,setExtra]=useState('');
  const seleccionados=Array.isArray(selected)?selected:[];
  const recipients=[...new Set([...seleccionados,...separarCorreos(extra)])];
