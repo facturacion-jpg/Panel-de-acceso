@@ -1,4 +1,4 @@
-import { collection, doc, getDocs, query, serverTimestamp, setDoc, where } from 'firebase/firestore';
+import { arrayUnion, collection, deleteDoc, doc, getDocs, query, serverTimestamp, setDoc, where } from 'firebase/firestore';
 import { auth, db } from './firebase.js';
 
 const COLLECTION = 'app_records';
@@ -26,7 +26,8 @@ function ownerFields(user) {
   return { appId: APP_ID, ownerUid: user.uid, ownerEmail: user.email.trim() };
 }
 
-const planKey = (item) => `${String(item?.oc ?? '').trim().toUpperCase()}|${String(item?.ref ?? '').trim().toUpperCase()}`;
+export const tallasKey = (item) => `${String(item?.oc ?? '').trim().toUpperCase()}|${String(item?.ref ?? '').trim().toUpperCase()}`;
+const planKey = tallasKey;
 
 // Une varias versiones del plano sin repetir OC/REF y conservando todos los colores.
 function mergePlanRows(base, incoming) {
@@ -84,17 +85,14 @@ export async function loadTallasData() {
   ownerFields(user);
   const { records, shared } = await fetchRecords(user);
   sharedWorkspace = shared;
-  const setMap = new Map();
   const planRecords = [];
+  const setRecords = [];
 
   records.forEach((item) => {
-    if (item.recordType === 'set' && item.record && item.record.id !== undefined && item.record.id !== null) {
-      const key = String(item.record.id);
-      // Al compartir puede haber copias del mismo set creadas antes por cada
-      // usuario: se conserva una sola y se recuerda su documento original.
-      if (!setMap.has(key)) setMap.set(key, { ...item.record, _docId: item.docId });
-    } else if (item.recordType === 'plan') {
+    if (item.recordType === 'plan') {
       planRecords.push(item);
+    } else if (item.recordType === 'set' && item.record && item.record.id !== undefined && item.record.id !== null) {
+      setRecords.push(item);
     }
   });
 
@@ -106,9 +104,86 @@ export async function loadTallasData() {
   const legacyPlan = userPlan || (canReadLegacy ? readLegacy('plano', []) : []);
   if (!migrationOwner) localStorage.setItem(LEGACY_OWNER_KEY, user.uid);
 
+  const sharedPlanRecord = planRecords.find((item) => item.docId === SHARED_PLAN_ID);
+  const ownPlanRecord = planRecords.find((item) => item.docId === planId(user.uid));
+  const legacyPlanRows = Array.isArray(legacyPlan) ? legacyPlan : [];
+
+  // Los ids eliminados se guardan en el plano como "lápidas" para que ninguna
+  // copia antigua (de este o de otro navegador) vuelva a subir esos registros.
+  const tombstoneSources = shared
+    ? (sharedPlanRecord ? [sharedPlanRecord] : planRecords)
+    : (ownPlanRecord ? [ownPlanRecord] : []);
+  const deletedSetIds = new Set(tombstoneSources.flatMap((item) => (
+    Array.isArray(item.deletedSetIds) ? item.deletedSetIds : []
+  )).map(String));
+  const deletedPlanKeys = new Set(tombstoneSources.flatMap((item) => (
+    Array.isArray(item.deletedPlanKeys) ? item.deletedPlanKeys : []
+  )));
+  let plano;
+
+  if (!shared) {
+    // Reglas antiguas: no se tocan documentos ajenos. Se mantiene el plano
+    // propio como hasta ahora para no perder nada mientras se publican.
+    plano = Array.isArray(ownPlanRecord?.record) ? ownPlanRecord.record : legacyPlanRows;
+    if (plano.length && !ownPlanRecord) {
+      await saveTallasPlan(user, plano, undefined, [...deletedSetIds], [...deletedPlanKeys]);
+    }
+  } else if (sharedPlanRecord) {
+    // El plano compartido es la fuente de verdad, así que las referencias
+    // eliminadas no reaparecen. Solo se agregan los planos antiguos que todavía
+    // no se hayan migrado, una única vez cada uno, y nunca se reincorporan las
+    // referencias que ya se eliminaron.
+    const migrated = Array.isArray(sharedPlanRecord.migratedSources) ? sharedPlanRecord.migratedSources : [];
+    const pending = planRecords.filter((item) => item.docId !== SHARED_PLAN_ID && !migrated.includes(item.docId));
+    // Si algún plano antiguo ya traía eliminaciones (por ejemplo, hechas antes
+    // de publicar las reglas compartidas), se conservan al migrarlo.
+    pending.forEach((item) => {
+      (Array.isArray(item.deletedSetIds) ? item.deletedSetIds : []).forEach((id) => deletedSetIds.add(String(id)));
+      (Array.isArray(item.deletedPlanKeys) ? item.deletedPlanKeys : []).forEach((key) => deletedPlanKeys.add(key));
+    });
+    const current = Array.isArray(sharedPlanRecord.record) ? sharedPlanRecord.record : [];
+    if (pending.length) {
+      const incoming = pending.map((item) => (Array.isArray(item.record) ? item.record : []).filter((row) => !deletedPlanKeys.has(planKey(row))));
+      plano = mergePlans([current, ...incoming]);
+      await saveTallasPlan(user, plano, [...migrated, ...pending.map((item) => item.docId)], [...deletedSetIds], [...deletedPlanKeys]);
+    } else {
+      plano = current;
+    }
+  } else {
+    // Primera carga con las reglas compartidas: se unen todos los planos
+    // existentes y la copia local, y se guarda el plano compartido. Se respetan
+    // las referencias y sets que ya se habían eliminado antes de compartir.
+    const sources = planRecords.map((item) => item.docId);
+    const incoming = planRecords.map((item) => (
+      Array.isArray(item.record) ? item.record : []
+    ).filter((row) => !deletedPlanKeys.has(planKey(row))));
+    plano = mergePlans([...incoming, legacyPlanRows.filter((row) => !deletedPlanKeys.has(planKey(row)))]);
+    if (plano.length || sources.length) {
+      await saveTallasPlan(user, plano, sources, [...deletedSetIds], [...deletedPlanKeys]);
+    }
+  }
+
+  // El plano es la fuente de verdad: un set solo existe mientras su OC/REF siga
+  // en el plano. Al eliminar una referencia, sus sets y auditorías desaparecen
+  // también para el resto de usuarios y no se reimportan desde copias locales.
+  const planKeys = new Set(plano.map(planKey));
+  const setMap = new Map();
+  setRecords.forEach((item) => {
+    if (!planKeys.has(planKey(item.record))) return;
+    // Si el set se eliminó junto con su referencia, no se vuelve a cargar aunque
+    // alguna copia antigua haya quedado guardada en el navegador de otro usuario.
+    if (deletedSetIds.has(String(item.record.id))) return;
+    const key = String(item.record.id);
+    // Al compartir puede haber copias del mismo set creadas antes por cada
+    // usuario: se conserva una sola y se recuerda su documento original.
+    if (!setMap.has(key)) setMap.set(key, { ...item.record, _docId: item.docId });
+  });
+
   const missingLegacySets = [];
   (Array.isArray(legacySets) ? legacySets : []).forEach((record) => {
     if (record?.id === undefined || record?.id === null) return;
+    if (!planKeys.has(planKey(record))) return;
+    if (deletedSetIds.has(String(record.id))) return;
     const key = String(record.id);
     if (!setMap.has(key)) {
       setMap.set(key, { ...record });
@@ -117,37 +192,6 @@ export async function loadTallasData() {
   });
 
   const sets = [...setMap.values()];
-  const sharedPlanRecord = planRecords.find((item) => item.docId === SHARED_PLAN_ID);
-  const legacyPlanRows = Array.isArray(legacyPlan) ? legacyPlan : [];
-  let plano;
-
-  if (!shared) {
-    // Reglas antiguas: no se tocan documentos ajenos. Se mantiene el plano
-    // propio como hasta ahora para no perder nada mientras se publican.
-    const ownPlanRecord = planRecords.find((item) => item.docId === planId(user.uid));
-    plano = Array.isArray(ownPlanRecord?.record) ? ownPlanRecord.record : legacyPlanRows;
-    if (plano.length && !ownPlanRecord) await saveTallasPlan(user, plano);
-  } else if (sharedPlanRecord) {
-    // El plano compartido es la fuente de verdad, así que las referencias
-    // eliminadas no reaparecen. Solo se agregan los planos antiguos que todavía
-    // no se hayan migrado, una única vez cada uno.
-    const migrated = Array.isArray(sharedPlanRecord.migratedSources) ? sharedPlanRecord.migratedSources : [];
-    const pending = planRecords.filter((item) => item.docId !== SHARED_PLAN_ID && !migrated.includes(item.docId));
-    const current = Array.isArray(sharedPlanRecord.record) ? sharedPlanRecord.record : [];
-    if (pending.length) {
-      plano = mergePlans([current, ...pending.map((item) => item.record)]);
-      await saveTallasPlan(user, plano, [...migrated, ...pending.map((item) => item.docId)]);
-    } else {
-      plano = current;
-    }
-  } else {
-    // Primera carga con las reglas compartidas: se unen todos los planos
-    // existentes y la copia local, y se guarda el plano compartido.
-    const sources = planRecords.map((item) => item.docId);
-    plano = mergePlans([...planRecords.map((item) => item.record), legacyPlanRows]);
-    if (plano.length || sources.length) await saveTallasPlan(user, plano, sources);
-  }
-
   if (missingLegacySets.length) {
     await Promise.all(missingLegacySets.map((record) => saveTallasSet(user, record)));
   }
@@ -166,7 +210,39 @@ export function saveTallasSet(user, record) {
   }, { merge: true });
 }
 
-export function saveTallasPlan(user, record, migratedSources) {
+export function deleteTallasSet(user, record) {
+  if (!record) return Promise.resolve();
+  // Igual que al guardar: se elimina el documento original, sin importar quién
+  // lo haya creado, para que el registro desaparezca para todos.
+  return deleteDoc(doc(db, COLLECTION, record._docId || recordId(user.uid, record.id)));
+}
+
+// Elimina una referencia del plano y, con ella, todos sus sets y auditorías.
+// Se borran todos los documentos que coincidan con la OC/REF (incluidas copias
+// duplicadas de otros usuarios) y se guardan sus ids como eliminados para que
+// no reaparezcan al migrar datos antiguos guardados en el navegador.
+export async function deleteTallasReference(user, planRow, nextPlan, knownSets = []) {
+  const targetKey = planKey(planRow);
+  const { records } = await fetchRecords(user);
+  const setDocs = records.filter((item) => item.recordType === 'set' && item.record && planKey(item.record) === targetKey);
+  const deletedIds = new Set(setDocs.map((item) => String(item.record?.id)));
+  knownSets.forEach((record) => {
+    if (record?.id !== undefined && record?.id !== null) deletedIds.add(String(record.id));
+  });
+
+  // Se borran primero los sets; si algo falla, la referencia sigue en el plano y
+  // se puede volver a intentar. Luego se guarda el plano sin la referencia.
+  await Promise.all(setDocs.map((item) => deleteDoc(doc(db, COLLECTION, item.docId))));
+  const missingKnown = knownSets.filter((record) => {
+    const docId = record?._docId || recordId(user.uid, record?.id);
+    return !setDocs.some((item) => item.docId === docId);
+  });
+  await Promise.all(missingKnown.map((record) => deleteTallasSet(user, record)));
+  await saveTallasPlan(user, nextPlan, undefined, [...deletedIds], [targetKey]);
+  return deletedIds.size;
+}
+
+export function saveTallasPlan(user, record, migratedSources, deletedSetIds, deletedPlanKeys) {
   // Antes de publicar las reglas se guarda en el documento propio; después, en
   // el documento compartido que leen todas las cuentas con acceso a Tallas.
   const documentId = sharedWorkspace ? SHARED_PLAN_ID : planId(user.uid);
@@ -174,5 +250,11 @@ export function saveTallasPlan(user, record, migratedSources) {
     ...ownerFields(user), recordType: 'plan', record: Array.isArray(record) ? record : [], updatedAt: serverTimestamp(),
   };
   if (Array.isArray(migratedSources)) data.migratedSources = migratedSources;
+  if (Array.isArray(deletedSetIds) && deletedSetIds.length) {
+    data.deletedSetIds = arrayUnion(...deletedSetIds.map(String));
+  }
+  if (Array.isArray(deletedPlanKeys) && deletedPlanKeys.length) {
+    data.deletedPlanKeys = arrayUnion(...deletedPlanKeys.map(String));
+  }
   return setDoc(doc(db, COLLECTION, documentId), data, { merge: true });
 }

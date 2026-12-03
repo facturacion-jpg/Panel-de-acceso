@@ -4,7 +4,7 @@ import Nuevo from './views/Nuevo.js';
 import Web from './views/Web.js';
 import Final from './views/Final.js';
 import { auth } from './firebase.js';
-import { loadTallasData, saveTallasPlan, saveTallasSet } from './cloud.js';
+import { loadTallasData, saveTallasPlan, saveTallasSet, deleteTallasReference, tallasKey } from './cloud.js';
 function App(){
  const user=auth.currentUser;
   const correo=user?.email||'—';
@@ -22,6 +22,32 @@ function App(){
  const upd=(id,p)=>{const current=sets.find(s=>s.id===id);if(!current)return;const updated={...current,...p};setSets(prev=>prev.map(s=>s.id===id?updated:s));saveTallasSet(user,updated).then(()=>setCloudError('')).catch(error=>{console.error(error);setCloudError('No se pudo guardar el cambio en Firebase.')})};
  const add=l=>{const nuevos=l.map((o,i)=>({id:Date.now()+i,oc:o.oc,ref:o.ref,marca:o.marca,colores:o.colores,web:'pendiente',webF:'',fin:'pendiente',finF:'',unid:'',env:[],obs:'',por}));setSets(prev=>[...prev,...nuevos]);Promise.all(nuevos.map(record=>saveTallasSet(user,record))).then(()=>setCloudError('')).catch(error=>{console.error(error);setCloudError('No se pudieron guardar los sets en Firebase.')})};
  const changePlano=updater=>{const next=typeof updater==='function'?updater(plano):updater;setPlano(next);saveTallasPlan(user,next).then(()=>setCloudError('')).catch(error=>{console.error(error);setCloudError('No se pudo guardar el plano en Firebase.')})};
+ const renameReference=(previous,nextRow)=>{
+  if(!previous)return 0;
+  const oldKey=tallasKey(previous),newKey=tallasKey(nextRow);
+  const next=plano.map(p=>tallasKey(p)===oldKey?nextRow:p);
+  setPlano(next);
+  // Si cambia la OC o la REF, los sets y sus auditorías se mueven con la
+  // referencia para que no queden huérfanos ni desaparezcan al recargar.
+  const affected=oldKey===newKey?[]:sets.filter(s=>tallasKey(s)===oldKey);
+  if(affected.length){
+   const ids=new Set(affected.map(s=>String(s.id)));
+   setSets(prev=>prev.map(s=>ids.has(String(s.id))?{...s,oc:nextRow.oc,ref:nextRow.ref}:s));
+  }
+  const updates=[saveTallasPlan(user,next),...affected.map(record=>saveTallasSet(user,{...record,oc:nextRow.oc,ref:nextRow.ref}))];
+  Promise.all(updates).then(()=>setCloudError('')).catch(error=>{console.error(error);setCloudError('No se pudo actualizar la referencia y sus sets en Firebase.')});
+  return affected.length;
+ };
+ const deleteReference=item=>{
+  if(!item)return 0;
+  const key=tallasKey(item);
+  const affected=sets.filter(s=>tallasKey(s)===key);
+  const next=plano.filter(p=>tallasKey(p)!==key);
+  setPlano(next);
+  if(affected.length)setSets(prev=>prev.filter(s=>tallasKey(s)!==key));
+  deleteTallasReference(user,item,next,affected).then(()=>setCloudError('')).catch(error=>{console.error(error);setCloudError('No se pudo eliminar la referencia y sus sets en Firebase.')});
+  return affected.length;
+ };
  const N=[['tablero','Tablero',0,'grid'],['nuevo','Nuevo set',0,'plus'],['web','Auditoría web',sets.filter(s=>s.web!=='ok').length,'globe'],['final','Auditoría final',sets.filter(s=>s.web==='ok'&&s.fin!=='aprobado').length,'check'],['plano','Plano',0,'file']];
   const vistaActual=N.find(([k])=>k===v)?.[1]||'';
  const icon=name=>name==='grid'?html`<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>`:
@@ -39,7 +65,7 @@ function App(){
  ${cloudError&&html`<p className="mail-error" role="alert">${cloudError}</p>`}
  ${cloudNotice&&html`<p className="mut" role="status">${cloudNotice}</p>`}
  ${v==='tablero'&&html`<${Tablero} sets=${sets}/>`}${v==='nuevo'&&html`<${Nuevo} plano=${plano} sets=${sets} add=${add} go=${setV}/>`}
- ${v==='web'&&html`<${Web} sets=${sets} upd=${upd}/>`}${v==='final'&&html`<${Final} sets=${sets} upd=${upd} mail=${setM}/>`}${v==='plano'&&(PlanoView?html`<${PlanoView} plano=${plano} setPlano=${changePlano}/>`:html`<p className="panel empty" role="status">Cargando herramienta de Excel…</p>`)}</main>
+ ${v==='web'&&html`<${Web} sets=${sets} upd=${upd}/>`}${v==='final'&&html`<${Final} sets=${sets} upd=${upd} mail=${setM}/>`}${v==='plano'&&(PlanoView?html`<${PlanoView} plano=${plano} setPlano=${changePlano} sets=${sets} removePlanItem=${deleteReference} editPlanItem=${renameReference}/>`:html`<p className="panel empty" role="status">Cargando herramienta de Excel…</p>`)}</main>
  <nav className=${'mobile-nav'+(navCompact?' is-compact':'')} aria-label="Navegación principal">${N.map(([k,t,c,i])=>html`<button key=${k} type="button" aria-current=${v===k?'page':undefined} aria-label=${t} onClick=${()=>navigate(k)}><span className="mobile-nav-icon">${icon(i)}</span><span className="mobile-nav-label">${t==='Auditoría web'?'Aud. web':t==='Auditoría final'?'Aud. final':t==='Nuevo set'?'Nuevo':t}</span>${c>0&&html`<span className="mobile-nav-count">${c}</span>`}</button>`)}</nav>
  ${m&&MailView&&html`<${MailView} s=${m} por=${por} close=${()=>setM(null)}/>`}</div>`}
 
