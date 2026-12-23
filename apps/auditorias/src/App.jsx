@@ -164,11 +164,11 @@ function Auditoria({ usuario, tema, setTema, esAdministrador }) {
 
   useEffect(() => {
     let activo = true;
-    let sesionCerrada = false;
 
-    // Ante 401/403 no se exhibe la caché: se borra, se vacía la vista y se
-    // revalida la sesión. La copia local solo se muestra si la falla no es de
-    // autorización (por ejemplo, sin conexión), nunca mientras se valida el acceso.
+    // Ante 401/403 no se exhibe la caché: se borra, se vacía la vista y se avisa.
+    // Nunca se cierra la sesión automáticamente; salir de Auditorías queda a
+    // decisión del usuario. La copia local solo se muestra si la falla no es de
+    // autorización (por ejemplo, sin conexión).
     const rechazarCarga = (error, etiqueta, clave, aplicar) => {
       if (!activo) return;
       console.error(`Acceso rechazado al cargar ${etiqueta}:`, error?.code || 'desconocido');
@@ -177,11 +177,7 @@ function Auditoria({ usuario, tema, setTema, esAdministrador }) {
         setHistorialAuditorias([]);
         setAcompanamientosState([]);
         setRevisionesState([]);
-        triggerToast('Tu sesión o permisos cambiaron. Se retiraron los datos locales y debes ingresar de nuevo.');
-        if (!sesionCerrada) {
-          sesionCerrada = true;
-          signOut(auth);
-        }
+        triggerToast('Firebase rechazó la carga por permisos. Tu sesión sigue abierta: verifica tu correo y tus accesos, o reintenta.');
         return;
       }
       try {
@@ -191,19 +187,50 @@ function Auditoria({ usuario, tema, setTema, esAdministrador }) {
       triggerToast(`No se pudo cargar ${etiqueta} desde la nube (${error?.code || 'error'}). Revisa la conexión y las reglas de Firestore.`);
     };
 
-    cargarDeFirestore(usuario.email, esAdministrador).then(registros => {
-      if (!activo) return;
-      setHistorialAuditorias(registros);
-      try { localStorage.setItem(claveHistorialLocal, JSON.stringify(registros)); } catch (_) {}
-    }).catch(error => rechazarCarga(error, 'el historial', claveHistorialLocal, setHistorialAuditorias));
+    // Si un token recién renovado (por ejemplo, tras verificar el correo) aún no
+    // llegó a Firestore, se fuerza su actualización y se reintenta una sola vez.
+    const cargarConReintento = async (cargar, etiqueta, clave, aplicar) => {
+      try {
+        aplicar(await cargar());
+        return;
+      } catch (error) {
+        if (!esErrorAutorizacion(error)) {
+          rechazarCarga(error, etiqueta, clave, aplicar);
+          return;
+        }
+        try { await auth.currentUser?.getIdToken(true); } catch { /* sin red: se decide abajo */ }
+        try {
+          aplicar(await cargar());
+        } catch (segundoError) {
+          rechazarCarga(segundoError, etiqueta, clave, aplicar);
+        }
+      }
+    };
 
-    cargarAcompanamientos(usuario.email, esAdministrador).then(lista => {
-      if (activo) setAcompanamientos(lista);
-    }).catch(error => rechazarCarga(error, 'los acompañamientos', claveAcompanamientosLocal, setAcompanamientos));
+    cargarConReintento(
+      () => cargarDeFirestore(usuario.email, esAdministrador),
+      'el historial',
+      claveHistorialLocal,
+      (registros) => {
+        if (!activo) return;
+        setHistorialAuditorias(registros);
+        try { localStorage.setItem(claveHistorialLocal, JSON.stringify(registros)); } catch (_) {}
+      }
+    );
 
-    cargarRevisiones(usuario.email, esAdministrador).then(lista => {
-      if (activo) setRevisiones(lista);
-    }).catch(error => rechazarCarga(error, 'las revisiones', claveRevisionesLocal, setRevisiones));
+    cargarConReintento(
+      () => cargarAcompanamientos(usuario.email, esAdministrador),
+      'los acompañamientos',
+      claveAcompanamientosLocal,
+      (lista) => { if (activo) setAcompanamientos(lista); }
+    );
+
+    cargarConReintento(
+      () => cargarRevisiones(usuario.email, esAdministrador),
+      'las revisiones',
+      claveRevisionesLocal,
+      (lista) => { if (activo) setRevisiones(lista); }
+    );
 
     return () => { activo = false; };
   }, [usuario.email, esAdministrador]);
@@ -492,8 +519,7 @@ function Auditoria({ usuario, tema, setTema, esAdministrador }) {
         if (esErrorAutorizacion(error)) {
           limpiarCacheLocal(usuario.email);
           setHistorialAuditorias([]);
-          triggerToast('Firebase rechazó el guardado por permisos. Se retiraron los datos locales; vuelve a iniciar sesión.');
-          signOut(auth);
+          triggerToast('Firebase rechazó el guardado por permisos. Tu sesión sigue abierta: revisa tu correo verificado y tus accesos.');
           return;
         }
         triggerToast('Auditoría guardada solo en este navegador; no se sincronizó con la nube.');
@@ -513,8 +539,7 @@ function Auditoria({ usuario, tema, setTema, esAdministrador }) {
       if (esErrorAutorizacion(error)) {
         limpiarCacheLocal(usuario.email);
         setHistorialAuditorias([]);
-        triggerToast('Firebase rechazó la eliminación por permisos. Se retiraron los datos locales; vuelve a iniciar sesión.');
-        signOut(auth);
+        triggerToast('Firebase rechazó la eliminación por permisos. Tu sesión sigue abierta: revisa tus accesos.');
         return;
       }
       triggerToast('No se pudo eliminar la auditoría de la nube. El registro sigue guardado.');

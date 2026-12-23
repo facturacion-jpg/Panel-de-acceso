@@ -1,6 +1,4 @@
 import React, { useState } from 'react';
-import { signOut } from 'firebase/auth';
-import { auth } from './firebase.js';
 import { esErrorAutorizacion, limpiarCacheLocal } from './permisos.js';
 import {
   guardarAcompanamiento,
@@ -301,8 +299,7 @@ export default function Acompanamiento({ usuario, registros, setRegistros, onVol
       if (esErrorAutorizacion(error)) {
         limpiarCacheLocal(usuario.email);
         setRegistros([]);
-        triggerToast('Firebase rechazó la operación por permisos. Se retiraron los datos locales; vuelve a iniciar sesión.');
-        signOut(auth);
+        triggerToast('Firebase rechazó la operación por permisos. Tu sesión sigue abierta: revisa tus accesos.');
         return;
       }
       triggerToast(config.msgLocal);
@@ -331,8 +328,7 @@ export default function Acompanamiento({ usuario, registros, setRegistros, onVol
         if (esErrorAutorizacion(error)) {
           limpiarCacheLocal(usuario.email);
           setRegistros([]);
-          triggerToast('Firebase rechazó la eliminación por permisos. Se retiraron los datos locales; vuelve a iniciar sesión.');
-          signOut(auth);
+          triggerToast('Firebase rechazó la eliminación por permisos. Tu sesión sigue abierta: revisa tus accesos.');
           return;
         }
         triggerToast(config.msgErrorEliminar);
