@@ -6,7 +6,9 @@
     "scripts": {
         "dev": "node node_modules/vite/bin/vite.js",
         "build": "vite build",
-        "preview": "vite preview"
+        "preview": "vite preview",
+        "test:rules": "node --test tests/rules.test.mjs",
+        "test:emulator": "firebase --config ../../firebase.json emulators:exec --project demo-auditorias-regresion --only firestore \"npm run test:rules\""
     },
     "dependencies": {
         "firebase": "^13.2.0",
@@ -15,6 +17,7 @@
         "react-dom": "^18.3.1"
     },
     "devDependencies": {
+        "@firebase/rules-unit-testing": "^6.0.0",
         "@types/react": "^18.3.3",
         "@types/react-dom": "^18.3.0",
         "@vitejs/plugin-react": "^4.7.0",

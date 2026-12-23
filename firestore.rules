@@ -108,43 +108,149 @@ service cloud.firestore {
             || (resource.data.ownerUid == request.auth.uid && hasAppAccess(resource.data.appId))));
     }
 
+    // --- Refuerzo exclusivo de Auditorías (no altera Tallas ni Telas) ---
+    function verifiedAuth() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    // Rol de administración desde una fuente que el navegador no puede editar:
+    // Custom Claim "admin" asignada con Admin SDK o documento /admin_roles/{uid}.
+    function isAuditoriasAdmin() {
+      return verifiedAuth() && (
+        request.auth.token.get('admin', false) == true
+        || (exists(/databases/$(database)/documents/admin_roles/$(request.auth.uid))
+          && get(/databases/$(database)/documents/admin_roles/$(request.auth.uid)).data.role == 'admin')
+      );
+    }
+
+    function hasVerifiedAppAccess(appId) {
+      return verifiedAuth()
+        && exists(/databases/$(database)/documents/app_access/$(request.auth.token.email))
+        && get(/databases/$(database)/documents/app_access/$(request.auth.token.email)).data.access[appId] == true;
+    }
+
+    // Historial compartido: excepción centralizada y condicionada a correo
+    // verificado y permiso "crearte"; nunca decidida por el bundle del cliente.
+    function canSeeSharedAuditorias() {
+      return isAuditoriasAdmin()
+        || (hasVerifiedAppAccess('crearte')
+          && request.auth.token.email in [
+              'analista.calidad@crearte-sas.com',
+              'analista@crearte-sas.com'
+            ]);
+    }
+
+    function esAuditoriaValida() {
+      return request.resource.data.keys().hasOnly([
+          'id', 'auditor', 'empresa', 'referencia', 'loteNum', 'tama\u00f1oLote',
+          'nivelInspeccion', 'aqlMayores', 'aqlMenores', 'criticosAcRe',
+          'planMuestreo', 'defectos', 'segundas', 'decision', 'comentarios',
+          'acompanamientoPrevio', 'correo', 'fecha', 'cantidadFotos'
+        ])
+        && request.resource.data.auditor is string
+        && request.resource.data.auditor == request.auth.token.email
+        && request.resource.data.empresa is string
+        && request.resource.data.referencia is string
+        && request.resource.data.loteNum is string
+        && request.resource.data['tama\u00f1oLote'] is number
+        && request.resource.data.nivelInspeccion is string
+        && request.resource.data.aqlMayores is string
+        && request.resource.data.aqlMenores is string
+        && request.resource.data.criticosAcRe is number
+        && request.resource.data.planMuestreo is map
+        && request.resource.data.defectos is map
+        && request.resource.data.segundas is map
+        && request.resource.data.decision is map
+        && request.resource.data.comentarios is string
+        && request.resource.data.correo is map
+        && request.resource.data.fecha is string
+        && request.resource.data.cantidadFotos is int
+        && (!('id' in request.resource.data) || request.resource.data.id is number)
+        && (!('acompanamientoPrevio' in request.resource.data) || request.resource.data.acompanamientoPrevio is map);
+    }
+
+    function esObservacionValida() {
+      return request.resource.data.keys().hasOnly([
+          'id', 'auditor', 'fecha', 'referencia', 'loteNum', 'creadoEn',
+          'apariencia', 'medidas', 'empaque', 'insumos', 'segundas'
+        ])
+        && request.resource.data.auditor is string
+        && request.resource.data.auditor == request.auth.token.email
+        && request.resource.data.fecha is string
+        && request.resource.data.referencia is string
+        && request.resource.data.loteNum is string
+        && request.resource.data.apariencia is string
+        && request.resource.data.medidas is string
+        && request.resource.data.empaque is string
+        && request.resource.data.insumos is string
+        && request.resource.data.segundas is string
+        && (!('creadoEn' in request.resource.data) || request.resource.data.creadoEn is string)
+        && (!('id' in request.resource.data) || request.resource.data.id is number || request.resource.data.id is string);
+    }
+
+    // Roles administrativos protegidos: la propia cuenta puede consultar su rol,
+    // pero solo un administrador puede concederlo o retirarlo.
+    match /admin_roles/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list: if isAuditoriasAdmin();
+      allow create, update: if isAuditoriasAdmin()
+        && request.resource.data.keys().hasOnly(['role', 'uid', 'email'])
+        && request.resource.data.role == 'admin'
+        && (!('uid' in request.resource.data) || request.resource.data.uid == uid);
+      allow delete: if isAuditoriasAdmin();
+    }
+
+    // Auditorías: append-only, con correo verificado y permiso "crearte".
+    // El autor siempre es la identidad del token; no se permiten update ni campos extra.
     match /auditorias/{auditoriaId} {
-      allow read: if canSeeSharedHistory()
-        || (signedIn() && resource.data.auditor == request.auth.token.email);
-      allow create: if signedIn()
-        && request.resource.data.auditor == request.auth.token.email;
-      allow delete: if canSeeSharedHistory()
-        || (signedIn() && resource.data.auditor == request.auth.token.email);
+      allow read: if isAuditoriasAdmin()
+        || (hasVerifiedAppAccess('crearte')
+          && (canSeeSharedAuditorias()
+            || resource.data.auditor == request.auth.token.email));
+      allow create: if (isAuditoriasAdmin() || hasVerifiedAppAccess('crearte'))
+        && esAuditoriaValida();
+      allow delete: if isAuditoriasAdmin()
+        || (hasVerifiedAppAccess('crearte')
+          && (canSeeSharedAuditorias()
+            || resource.data.auditor == request.auth.token.email));
       allow update: if false;
     }
 
     // Acompañamientos previos: observaciones capturadas antes de la auditoría final.
     match /acompanamientos/{acompanamientoId} {
-      allow read: if canSeeSharedHistory()
-        || (signedIn() && resource.data.auditor == request.auth.token.email);
-      allow create: if signedIn()
-        && request.resource.data.auditor == request.auth.token.email;
-      allow update: if canSeeSharedHistory()
-        || (signedIn()
+      allow read: if isAuditoriasAdmin()
+        || (hasVerifiedAppAccess('crearte')
+          && (canSeeSharedAuditorias()
+            || resource.data.auditor == request.auth.token.email));
+      allow create: if (isAuditoriasAdmin() || hasVerifiedAppAccess('crearte'))
+        && esObservacionValida();
+      allow update: if isAuditoriasAdmin()
+        || (hasVerifiedAppAccess('crearte')
           && resource.data.auditor == request.auth.token.email
-          && request.resource.data.auditor == request.auth.token.email);
-      allow delete: if canSeeSharedHistory()
-        || (signedIn() && resource.data.auditor == request.auth.token.email);
+          && esObservacionValida());
+      allow delete: if isAuditoriasAdmin()
+        || (hasVerifiedAppAccess('crearte')
+          && (canSeeSharedAuditorias()
+            || resource.data.auditor == request.auth.token.email));
     }
 
     // Revisiones y aprobaciones: segunda etapa de observaciones con la misma
     // visibilidad por auditor que los acompañamientos.
     match /revisiones_aprobacion/{revisionId} {
-      allow read: if canSeeSharedHistory()
-        || (signedIn() && resource.data.auditor == request.auth.token.email);
-      allow create: if signedIn()
-        && request.resource.data.auditor == request.auth.token.email;
-      allow update: if canSeeSharedHistory()
-        || (signedIn()
+      allow read: if isAuditoriasAdmin()
+        || (hasVerifiedAppAccess('crearte')
+          && (canSeeSharedAuditorias()
+            || resource.data.auditor == request.auth.token.email));
+      allow create: if (isAuditoriasAdmin() || hasVerifiedAppAccess('crearte'))
+        && esObservacionValida();
+      allow update: if isAuditoriasAdmin()
+        || (hasVerifiedAppAccess('crearte')
           && resource.data.auditor == request.auth.token.email
-          && request.resource.data.auditor == request.auth.token.email);
-      allow delete: if canSeeSharedHistory()
-        || (signedIn() && resource.data.auditor == request.auth.token.email);
+          && esObservacionValida());
+      allow delete: if isAuditoriasAdmin()
+        || (hasVerifiedAppAccess('crearte')
+          && (canSeeSharedAuditorias()
+            || resource.data.auditor == request.auth.token.email));
     }
   }
 }

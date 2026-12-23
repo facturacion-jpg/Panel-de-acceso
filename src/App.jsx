@@ -1,5 +1,5 @@
 ﻿import { useEffect, useState } from "react";
-import { createUserWithEmailAndPassword, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile } from "firebase/auth";
+import { createUserWithEmailAndPassword, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile } from "firebase/auth";
 import { doc, onSnapshot, serverTimestamp, setDoc } from "firebase/firestore";
 import AddEmailForm from "./components/AddEmailForm";
 import AdminRegistros from "./components/AdminRegistros";
@@ -8,6 +8,17 @@ import SolicitudesRegistro from "./components/SolicitudesRegistro";
 import { ADMIN_EMAIL, auth, db, FIREBASE_DATABASE_ID, FIREBASE_PROJECT_ID } from "./firebase";
 import { APPS } from "./config/apps";
 import { useAccesos } from "./hooks/useAccesos";
+
+// Límite local entre intentos de registro y recuperación. Es una barrera
+// complementaria a la cuota que aplica Firebase Authentication en el servidor;
+// no sustituye la protección del backend.
+const ESPERA_INTENTO_MS = 60_000;
+const ultimosIntentos = { registro: 0, recuperacion: 0 };
+const esperaRestante = (tipo) => {
+  const restante = ESPERA_INTENTO_MS - (Date.now() - (ultimosIntentos[tipo] || 0));
+  return restante > 0 ? Math.ceil(restante / 1000) : 0;
+};
+const marcarIntento = (tipo) => { ultimosIntentos[tipo] = Date.now(); };
 
 const marcarSalidaAplicativo = () => {
   try { sessionStorage.setItem("panel-accesos:retorno-aplicativo", "1"); } catch {}
@@ -39,7 +50,7 @@ function IniciarSesion({ mensaje, onLogin, onRegister, onRecover, tema, onToggle
       if (modo === "registro") {
         await onRegister(nombre.trim(), email.trim().toLowerCase(), clave);
         setModo("ingresar"); setClave(""); setError("");
-        setMensajeLocal("Cuenta creada y aviso enviado al administrador. Podrás ingresar a los aplicativos cuando habilite tu acceso.");
+        setMensajeLocal("Cuenta creada. Revisa tu correo para verificarlo; el administrador habilitará tu acceso a los aplicativos.");
       } else await onLogin(email.trim().toLowerCase(), clave);
     }
     catch (error) {
@@ -56,7 +67,7 @@ function IniciarSesion({ mensaje, onLogin, onRegister, onRecover, tema, onToggle
       await onRecover(email.trim().toLowerCase());
       setMensajeLocal("Si ese correo tiene una cuenta, recibirás un enlace para restablecer la contraseña.");
     } catch (error) {
-      setError(error?.code === "auth/invalid-email" ? "Escribe un correo válido." : "No se pudo enviar el enlace. Revisa el correo e inténtalo de nuevo.");
+      setError(error?.code === "panel/limite-local" ? error.message : error?.code === "auth/invalid-email" ? "Escribe un correo válido." : "No se pudo enviar el enlace. Revisa el correo e inténtalo de nuevo.");
     } finally { setCargando(false); }
   };
   return <main className="login-wrap"><BotonTema tema={tema} onClick={onToggleTheme} /><section className="login-card">
@@ -172,13 +183,30 @@ export default function App() {
     setRequiereIngreso(false);
     return credencial;
   };
-  const recuperar = (email) => sendPasswordResetEmail(auth, email);
+  const recuperar = async (email) => {
+    const espera = esperaRestante("recuperacion");
+    if (espera) {
+      const error = new Error(`Espera ${espera} s antes de solicitar otro enlace.`);
+      error.code = "panel/limite-local";
+      throw error;
+    }
+    marcarIntento("recuperacion");
+    await sendPasswordResetEmail(auth, email);
+  };
   const registrar = async (nombre, email, clave) => {
     if (!nombre) throw new Error("Escribe tu nombre.");
     if (clave.length < 6) throw new Error("La contraseña debe tener mínimo 6 caracteres.");
+    const espera = esperaRestante("registro");
+    if (espera) throw new Error(`Espera ${espera} s antes de intentar crear otra cuenta.`);
+    marcarIntento("registro");
     try {
       const credencial = await createUserWithEmailAndPassword(auth, email, clave);
       await updateProfile(credencial.user, { displayName: nombre });
+      // El enlace de verificación es opcional para el panel: un fallo de envío
+      // no debe impedir que el administrador reciba la solicitud de acceso.
+      await sendEmailVerification(credencial.user).catch((error) => {
+        console.error("No se pudo enviar la verificación de correo:", error?.code || "desconocido");
+      });
       await setDoc(doc(db, "registration_requests", credencial.user.uid), {
         uid: credencial.user.uid,
         name: nombre,
@@ -188,9 +216,11 @@ export default function App() {
       });
       setRequiereIngreso(false);
     } catch (error) {
-      if (error?.code === "auth/email-already-in-use") throw new Error("Ese correo ya tiene una cuenta. Ingresa con tu contraseña.");
+      // Mensaje neutral: no confirma si el correo ya tiene cuenta.
+      if (error?.code === "auth/email-already-in-use") throw new Error("No se pudo crear la cuenta con esos datos. Si ya tienes una, ingresa o restablece tu contraseña.");
       if (error?.code === "auth/invalid-email") throw new Error("Escribe un correo válido.");
       if (error?.code === "auth/weak-password") throw new Error("La contraseña debe tener mínimo 6 caracteres.");
+      if (error?.code === "auth/too-many-requests") throw new Error("Demasiados intentos. Espera unos minutos antes de reintentar.");
       throw new Error("No se pudo crear la cuenta. Revisa la conexión y la configuración de Firebase.");
     }
   };

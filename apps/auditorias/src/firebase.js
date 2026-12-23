@@ -36,4 +36,3 @@ export const db = databaseId && databaseId !== '(default)'
 
 export const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
 export const FIREBASE_DATABASE_ID = databaseId || '(default)';
-export const ADMIN_EMAIL = 'grupocontable2130@gmail.com';

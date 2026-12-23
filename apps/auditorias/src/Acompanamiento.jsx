@@ -1,4 +1,7 @@
 import React, { useState } from 'react';
+import { signOut } from 'firebase/auth';
+import { auth } from './firebase.js';
+import { esErrorAutorizacion, limpiarCacheLocal } from './permisos.js';
 import {
   guardarAcompanamiento,
   eliminarAcompanamiento,
@@ -294,7 +297,14 @@ export default function Acompanamiento({ usuario, registros, setRegistros, onVol
       setForm({ ...registro, _firestoreId: firestoreId });
       triggerToast(esEdicion ? config.msgActualizado : config.msgGuardado);
     } catch (error) {
-      console.error(`No fue posible guardar ${config.nombre}:`, error);
+      console.error(`No fue posible guardar ${config.nombre}:`, error?.code || 'desconocido');
+      if (esErrorAutorizacion(error)) {
+        limpiarCacheLocal(usuario.email);
+        setRegistros([]);
+        triggerToast('Firebase rechazó la operación por permisos. Se retiraron los datos locales; vuelve a iniciar sesión.');
+        signOut(auth);
+        return;
+      }
       triggerToast(config.msgLocal);
     } finally {
       setGuardando(false);
@@ -317,7 +327,14 @@ export default function Acompanamiento({ usuario, registros, setRegistros, onVol
       try {
         await config.eliminar(registro._firestoreId);
       } catch (error) {
-        console.error(`No fue posible eliminar ${config.nombre} de Firestore:`, error);
+        console.error(`No fue posible eliminar ${config.nombre} de Firestore:`, error?.code || 'desconocido');
+        if (esErrorAutorizacion(error)) {
+          limpiarCacheLocal(usuario.email);
+          setRegistros([]);
+          triggerToast('Firebase rechazó la eliminación por permisos. Se retiraron los datos locales; vuelve a iniciar sesión.');
+          signOut(auth);
+          return;
+        }
         triggerToast(config.msgErrorEliminar);
         return;
       }

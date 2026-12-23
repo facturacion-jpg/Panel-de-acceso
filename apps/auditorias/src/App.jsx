@@ -1,8 +1,8 @@
  import React, { useState, useMemo, useEffect } from 'react';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
-import { guardarEnFirestore, cargarDeFirestore, eliminarDeFirestore, esAdmin, cargarAcompanamientos, cargarRevisiones } from './db.js';
-import { ADMIN_EMAIL, auth, db } from './firebase.js';
+import { guardarEnFirestore, cargarDeFirestore, eliminarDeFirestore, cargarAcompanamientos, cargarRevisiones } from './db.js';
+import { auth } from './firebase.js';
+import { validarAccesoAuditorias, limpiarCacheLocal, esErrorAutorizacion, enviarVerificacionConLimite } from './permisos.js';
 import Acompanamiento from './Acompanamiento.jsx';
 import { CONTACTOS_AUDITORIA, enviarCorreo as enviarCorreoServicio, hayServicioCorreo } from './email.js';
 
@@ -92,7 +92,7 @@ const CAMPOS_ACOMPANAMIENTO = [
 const normClave = (valor) => String(valor ?? '').trim().toUpperCase().replace(/\s+/g, ' ');
 
 // Reúne el formulario de auditoría, su historial y las acciones para consultar y exportar registros.
-function Auditoria({ usuario, tema, setTema }) {
+function Auditoria({ usuario, tema, setTema, esAdministrador }) {
   // Estado del historial y de los paneles/avisos de la interfaz.
   const [historialAuditorias, setHistorialAuditorias] = useState([]);
   const claveHistorialLocal = STORAGE_KEY(usuario.email);
@@ -163,42 +163,50 @@ function Auditoria({ usuario, tema, setTema }) {
   };
 
   useEffect(() => {
-    // Muestra primero la copia local para que el historial aparezca sin esperar a la red.
-    try {
-      const data = localStorage.getItem(claveHistorialLocal);
-      if (data) setHistorialAuditorias(JSON.parse(data));
-    } catch (e) { console.error(e); }
-    // Después consulta Firestore; si devuelve registros, reemplaza y actualiza la copia local.
-    cargarDeFirestore(usuario.email).then(registros => {
+    let activo = true;
+    let sesionCerrada = false;
+
+    // Ante 401/403 no se exhibe la caché: se borra, se vacía la vista y se
+    // revalida la sesión. La copia local solo se muestra si la falla no es de
+    // autorización (por ejemplo, sin conexión), nunca mientras se valida el acceso.
+    const rechazarCarga = (error, etiqueta, clave, aplicar) => {
+      if (!activo) return;
+      console.error(`Acceso rechazado al cargar ${etiqueta}:`, error?.code || 'desconocido');
+      if (esErrorAutorizacion(error)) {
+        limpiarCacheLocal(usuario.email);
+        setHistorialAuditorias([]);
+        setAcompanamientosState([]);
+        setRevisionesState([]);
+        triggerToast('Tu sesión o permisos cambiaron. Se retiraron los datos locales y debes ingresar de nuevo.');
+        if (!sesionCerrada) {
+          sesionCerrada = true;
+          signOut(auth);
+        }
+        return;
+      }
+      try {
+        const data = localStorage.getItem(clave);
+        if (data) aplicar(JSON.parse(data));
+      } catch (e) { console.error('No fue posible leer la copia local:', e?.code || 'formato'); }
+      triggerToast(`No se pudo cargar ${etiqueta} desde la nube (${error?.code || 'error'}). Revisa la conexión y las reglas de Firestore.`);
+    };
+
+    cargarDeFirestore(usuario.email, esAdministrador).then(registros => {
+      if (!activo) return;
       setHistorialAuditorias(registros);
       try { localStorage.setItem(claveHistorialLocal, JSON.stringify(registros)); } catch (_) {}
-    }).catch(error => {
-      console.error('No fue posible sincronizar el historial con Firestore:', error);
-      triggerToast(`No se pudo cargar el historial en la nube (${error?.code || 'error'}). Revisa la conexión y las reglas de Firestore.`);
-    });
+    }).catch(error => rechazarCarga(error, 'el historial', claveHistorialLocal, setHistorialAuditorias));
 
-    // Los acompañamientos se cargan aparte para no alterar el historial AQL existente.
-    try {
-      const guardados = localStorage.getItem(claveAcompanamientosLocal);
-      if (guardados) setAcompanamientosState(JSON.parse(guardados));
-    } catch (e) { console.error(e); }
-    cargarAcompanamientos(usuario.email).then(lista => {
-      setAcompanamientos(lista);
-    }).catch(error => {
-      console.error('No fue posible sincronizar los acompañamientos con Firestore:', error);
-    });
+    cargarAcompanamientos(usuario.email, esAdministrador).then(lista => {
+      if (activo) setAcompanamientos(lista);
+    }).catch(error => rechazarCarga(error, 'los acompañamientos', claveAcompanamientosLocal, setAcompanamientos));
 
-    // Las revisiones usan su propia colección y clave local; no tocan los acompañamientos.
-    try {
-      const guardadas = localStorage.getItem(claveRevisionesLocal);
-      if (guardadas) setRevisionesState(JSON.parse(guardadas));
-    } catch (e) { console.error(e); }
-    cargarRevisiones(usuario.email).then(lista => {
-      setRevisiones(lista);
-    }).catch(error => {
-      console.error('No fue posible sincronizar las revisiones con Firestore:', error);
-    });
-  }, []);
+    cargarRevisiones(usuario.email, esAdministrador).then(lista => {
+      if (activo) setRevisiones(lista);
+    }).catch(error => rechazarCarga(error, 'las revisiones', claveRevisionesLocal, setRevisiones));
+
+    return () => { activo = false; };
+  }, [usuario.email, esAdministrador]);
 
   // Cambia de pantalla cerrando los paneles flotantes que quedarían encima.
   const abrirVista = (nuevaVista) => {
@@ -480,7 +488,14 @@ function Auditoria({ usuario, tema, setTema }) {
         triggerToast("¡Auditoría guardada y sincronizada para las cuentas autorizadas!");
       })
       .catch(error => {
-        console.error('No fue posible guardar la auditoría en Firestore:', error);
+        console.error('No fue posible guardar la auditoría en Firestore:', error?.code || 'desconocido');
+        if (esErrorAutorizacion(error)) {
+          limpiarCacheLocal(usuario.email);
+          setHistorialAuditorias([]);
+          triggerToast('Firebase rechazó el guardado por permisos. Se retiraron los datos locales; vuelve a iniciar sesión.');
+          signOut(auth);
+          return;
+        }
         triggerToast('Auditoría guardada solo en este navegador; no se sincronizó con la nube.');
       });
     return nuevoRegistro;
@@ -494,7 +509,14 @@ function Auditoria({ usuario, tema, setTema }) {
     try {
       if (item._firestoreId) await eliminarDeFirestore(item._firestoreId);
     } catch (error) {
-      console.error('No fue posible eliminar la auditoría de Firestore:', error);
+      console.error('No fue posible eliminar la auditoría de Firestore:', error?.code || 'desconocido');
+      if (esErrorAutorizacion(error)) {
+        limpiarCacheLocal(usuario.email);
+        setHistorialAuditorias([]);
+        triggerToast('Firebase rechazó la eliminación por permisos. Se retiraron los datos locales; vuelve a iniciar sesión.');
+        signOut(auth);
+        return;
+      }
       triggerToast('No se pudo eliminar la auditoría de la nube. El registro sigue guardado.');
       return;
     }
@@ -2182,10 +2204,16 @@ export default function App() {
   const [mensajeAcceso, setMensajeAcceso] =
     useState("");
 
+  const [esAdministrador, setEsAdministrador] = useState(false);
+  const [correoSinVerificar, setCorreoSinVerificar] = useState(false);
+  const [enviandoVerificacion, setEnviandoVerificacion] = useState(false);
+
   const validarUsuario = async (user) => {
     setVerificandoAcceso(true);
     setEstadoAcceso("verificando");
     setMensajeAcceso("");
+    setEsAdministrador(false);
+    setCorreoSinVerificar(false);
 
     if (!user || !user.email) {
       setUsuario(null);
@@ -2198,23 +2226,31 @@ export default function App() {
     }
 
     try {
+      const resultado = await validarAccesoAuditorias(user);
       const email = user.email.trim().toLowerCase();
 
-      const esAdmin =
-        email === ADMIN_EMAIL.toLowerCase();
-
-      let tienePermiso = esAdmin;
-
-      if (!esAdmin) {
-        const referencia = doc(db, "app_access", email);
-        const perfil = await getDoc(referencia);
-
-        tienePermiso =
-          perfil.exists() &&
-          perfil.data()?.access?.crearte === true;
+      if (resultado.motivo === "sesion-invalida") {
+        setUsuario(null);
+        setEstadoAcceso("sin-sesion");
+        setMensajeAcceso(
+          "Tu sesión venció o fue revocada. Regresa al panel e inicia sesión de nuevo."
+        );
+        setVerificandoAcceso(false);
+        return;
       }
 
-      if (!tienePermiso) {
+      if (resultado.motivo === "correo-sin-verificar") {
+        setUsuario(null);
+        setEstadoAcceso("sin-verificar");
+        setCorreoSinVerificar(true);
+        setMensajeAcceso(
+          "Debes confirmar tu correo desde el enlace legítimo que envía Firebase antes de abrir Auditorías."
+        );
+        setVerificandoAcceso(false);
+        return;
+      }
+
+      if (!resultado.autorizado) {
         setUsuario(null);
         setEstadoAcceso("sin-permiso");
         setMensajeAcceso(
@@ -2225,18 +2261,18 @@ export default function App() {
       }
 
       setUsuario({
-        nombre:
-          user.displayName || email.split("@")[0],
+        nombre: user.displayName || email.split("@")[0],
         email: email,
       });
 
+      setEsAdministrador(resultado.esAdmin);
       setEstadoAcceso("autorizado");
       setVerificandoAcceso(false);
 
     } catch (error) {
       console.error(
         "Error al validar el acceso a Auditorías:",
-        error
+        error?.code || "desconocido"
       );
 
       setUsuario(null);
@@ -2245,9 +2281,7 @@ export default function App() {
       setMensajeAcceso(
         error?.code === "permission-denied"
           ? "Firebase rechazó la consulta de permisos. Revisa las reglas de Firestore."
-          : `No se pudo conectar con Firebase. ${
-              error?.message || "Comprueba tu conexión."
-            }`
+          : "No se pudo conectar con Firebase. Comprueba tu conexión e inténtalo de nuevo."
       );
 
       setVerificandoAcceso(false);
@@ -2269,13 +2303,12 @@ export default function App() {
 
         console.error(
           "Error escuchando la sesión de Firebase:",
-          error
+          error?.code || "desconocido"
         );
 
         setEstadoAcceso("error");
         setMensajeAcceso(
-          "No se pudo comprobar la sesión de Firebase: " +
-          (error?.message || "Error de autenticación.")
+          "No se pudo comprobar la sesión de Firebase. Vuelve a intentarlo."
         );
 
         setVerificandoAcceso(false);
@@ -2318,7 +2351,9 @@ export default function App() {
         <div className="bg-white rounded-2xl shadow-xl p-8 max-w-md w-full text-center">
 
           <h2 className="text-2xl font-bold text-slate-800 mb-3">
-            {estadoAcceso === "sin-permiso"
+            {estadoAcceso === "sin-verificar"
+              ? "Correo pendiente de verificación"
+              : estadoAcceso === "sin-permiso"
               ? "Acceso no autorizado"
               : estadoAcceso === "sin-sesion"
               ? "Sesión no encontrada"
@@ -2329,10 +2364,40 @@ export default function App() {
             {mensajeAcceso}
           </p>
 
+          {correoSinVerificar && (
+            <button
+              type="button"
+              disabled={enviandoVerificacion}
+              onClick={async () => {
+                setEnviandoVerificacion(true);
+                try {
+                  await enviarVerificacionConLimite(auth.currentUser);
+                  setMensajeAcceso(
+                    "Si la cuenta está pendiente de verificación, enviamos un nuevo enlace a tu buzón."
+                  );
+                } catch (error) {
+                  console.error('No se pudo reenviar la verificación:', error?.code || 'desconocido');
+                  setMensajeAcceso(
+                    error?.code === 'verificacion/limite-local'
+                      ? error.message
+                      : error?.code === 'auth/too-many-requests'
+                      ? 'Demasiados intentos. Espera unos minutos antes de solicitar otro enlace.'
+                      : 'No se pudo reenviar el correo de verificación. Inténtalo más tarde.'
+                  );
+                } finally {
+                  setEnviandoVerificacion(false);
+                }
+              }}
+              className="w-full bg-yellow-400 hover:bg-yellow-500 disabled:opacity-60 text-slate-900 font-semibold rounded-xl py-3 transition"
+            >
+              {enviandoVerificacion ? "Enviando..." : "Reenviar correo de verificación"}
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => signOut(auth)}
-            className="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-xl py-3 transition"
+            className="w-full mt-3 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-xl py-3 transition"
           >
             Cerrar sesión e ingresar con otra cuenta
           </button>
@@ -2344,7 +2409,7 @@ export default function App() {
             }}
             className="w-full mt-3 bg-yellow-400 hover:bg-yellow-500 text-slate-900 font-semibold rounded-xl py-3 transition"
           >
-            Reintentar conexión
+            {correoSinVerificar ? "Ya verifiqué mi correo" : "Reintentar conexión"}
           </button>
 
         </div>
@@ -2352,6 +2417,6 @@ export default function App() {
     );
   }
 
-  return <Auditoria usuario={usuario} tema={tema} setTema={setTema} />;
+  return <Auditoria usuario={usuario} tema={tema} setTema={setTema} esAdministrador={esAdministrador} />;
 }
 

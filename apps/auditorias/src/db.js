@@ -10,14 +10,13 @@ import {
 } from 'firebase/firestore';
 import { db } from './firebase.js';
 
-const EMAILS_HISTORIAL_COMPARTIDO = new Set([
-  'grupocontable2130@gmail.com',
-  'analista.calidad@crearte-sas.com',
-  'analista@crearte-sas.com',
-]);
-
-export const esAdmin = (email) =>
-  EMAILS_HISTORIAL_COMPARTIDO.has(String(email || '').trim().toLowerCase());
+// La decisión de mostrar el historial completo no se toma por correo en el
+// cliente: App.jsx la obtiene de la fuente confiable (`permisos.js`) y la pasa
+// explícitamente; las reglas de Firestore vuelven a validarla en cada lectura.
+const consultaHistorial = (coleccion, emailUsuario, esAdministrador) =>
+  esAdministrador
+    ? collection(db, coleccion)
+    : query(collection(db, coleccion), where('auditor', '==', String(emailUsuario || '').trim().toLowerCase()));
 
 export const guardarEnFirestore = async (registro) => {
   const { fotos, ...sinFotos } = registro;
@@ -28,13 +27,11 @@ export const guardarEnFirestore = async (registro) => {
   return ref.id;
 };
 
-export const cargarDeFirestore = async (emailUsuario) => {
+export const cargarDeFirestore = async (emailUsuario, esAdministrador = false) => {
   try {
     // Evita pedir un índice compuesto para auditor + id; el orden se aplica
     // después de leer los documentos autorizados.
-    const consulta = esAdmin(emailUsuario)
-      ? collection(db, 'auditorias')
-      : query(collection(db, 'auditorias'), where('auditor', '==', emailUsuario));
+    const consulta = consultaHistorial('auditorias', emailUsuario, esAdministrador);
     const snapshot = await getDocs(consulta);
     return snapshot.docs
       .map((item) => ({ ...item.data(), _firestoreId: item.id }))
@@ -62,11 +59,9 @@ export const guardarAcompanamiento = async (registro) => {
   return ref.id;
 };
 
-export const cargarAcompanamientos = async (emailUsuario) => {
+export const cargarAcompanamientos = async (emailUsuario, esAdministrador = false) => {
   try {
-    const consulta = esAdmin(emailUsuario)
-      ? collection(db, 'acompanamientos')
-      : query(collection(db, 'acompanamientos'), where('auditor', '==', emailUsuario));
+    const consulta = consultaHistorial('acompanamientos', emailUsuario, esAdministrador);
     const snapshot = await getDocs(consulta);
     return snapshot.docs
       .map((item) => ({ ...item.data(), _firestoreId: item.id }))
@@ -94,11 +89,9 @@ export const guardarRevision = async (registro) => {
   return ref.id;
 };
 
-export const cargarRevisiones = async (emailUsuario) => {
+export const cargarRevisiones = async (emailUsuario, esAdministrador = false) => {
   try {
-    const consulta = esAdmin(emailUsuario)
-      ? collection(db, 'revisiones_aprobacion')
-      : query(collection(db, 'revisiones_aprobacion'), where('auditor', '==', emailUsuario));
+    const consulta = consultaHistorial('revisiones_aprobacion', emailUsuario, esAdministrador);
     const snapshot = await getDocs(consulta);
     return snapshot.docs
       .map((item) => ({ ...item.data(), _firestoreId: item.id }))
