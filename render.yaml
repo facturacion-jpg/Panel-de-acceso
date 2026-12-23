@@ -14,8 +14,8 @@ services:
         value: template_qkdmp94
       - key: VITE_EMAILJS_PUBLIC_KEY
         value: CTcGehX8rVCk1JDt6
-      # URL del servicio de correo (server/). Se completa en el dashboard con la
-      # dirección pública del servicio "correo-auditorias".
+      # URL de la aplicación web de Apps Script (.../exec) que envía los correos.
+      # Se completa en el dashboard o al aplicar el Blueprint.
       - key: VITE_MAIL_API_URL
         sync: false
     routes:

@@ -9,6 +9,9 @@ import { auth } from './firebase.js';
 const MAIL_API_URL = import.meta.env.VITE_MAIL_API_URL
   || (import.meta.env.DEV ? 'http://127.0.0.1:8787' : '');
 
+// Indica si el sitio fue compilado con un servicio de correo capaz de enviar adjuntos.
+export const hayServicioCorreo = Boolean(MAIL_API_URL);
+
 // Respaldo: si aún no hay servicio configurado, se conserva el envío original
 // por EmailJS para que Acompañamiento siga funcionando como antes.
 const EMAILJS_SERVICE_ID = 'service_31xahnu';
@@ -26,6 +29,9 @@ export const CONTACTOS_AUDITORIA = [
 export const emailValido = (valor) =>
   /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(valor || '').trim());
 
+// Límite por archivo adjunto (el total del correo no debe superar ~20 MB en Gmail).
+const MAX_ADJUNTO_BYTES = 10 * 1024 * 1024;
+
 // Convierte el archivo a base64 (sin el encabezado data:...) para enviarlo por JSON.
 const archivoABase64 = (archivo) =>
   new Promise((resolve, reject) => {
@@ -38,8 +44,8 @@ const archivoABase64 = (archivo) =>
     lector.readAsDataURL(archivo);
   });
 
-// Envía el correo al servicio propio con la sesión de Firebase como autorización.
-export const enviarCorreo = async ({ destino, asunto, html, nombreAuditor, emailAuditor, adjunto }) => {
+// Envía el correo al servicio configurado con la sesión de Firebase como autorización.
+export const enviarCorreo = async ({ destino, asunto, html, nombreAuditor, emailAuditor, adjunto, adjuntos }) => {
   if (!MAIL_API_URL) {
     // Sin servicio configurado se usa EmailJS como antes (los adjuntos no viajan).
     const respuesta = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
@@ -71,13 +77,18 @@ export const enviarCorreo = async ({ destino, asunto, html, nombreAuditor, email
   }
   const token = await usuario.getIdToken();
 
-  const adjuntos = adjunto
-    ? [{
-        nombre: adjunto.name,
-        tipo: adjunto.type || 'application/octet-stream',
-        contenido: await archivoABase64(adjunto),
-      }]
-    : [];
+  const listaArchivos = adjuntos?.length ? adjuntos : (adjunto ? [adjunto] : []);
+  const adjuntosCodificados = [];
+  for (const archivo of listaArchivos) {
+    if (archivo.size > MAX_ADJUNTO_BYTES) {
+      throw new Error(`"${archivo.name}" supera el límite de 10 MB y no se puede adjuntar.`);
+    }
+    adjuntosCodificados.push({
+      nombre: archivo.name,
+      tipo: archivo.type || 'application/octet-stream',
+      contenido: await archivoABase64(archivo),
+    });
+  }
 
   const cuerpo = JSON.stringify({
     token,
@@ -86,7 +97,7 @@ export const enviarCorreo = async ({ destino, asunto, html, nombreAuditor, email
     html,
     replyTo: emailAuditor,
     fromName: nombreAuditor,
-    attachments: adjuntos,
+    attachments: adjuntosCodificados,
   });
 
   // Apps Script no admite encabezados personalizados ni JSON con preflight CORS:

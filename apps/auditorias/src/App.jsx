@@ -4,7 +4,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { guardarEnFirestore, cargarDeFirestore, eliminarDeFirestore, esAdmin, cargarAcompanamientos, cargarRevisiones } from './db.js';
 import { ADMIN_EMAIL, auth, db } from './firebase.js';
 import Acompanamiento from './Acompanamiento.jsx';
-import { CONTACTOS_AUDITORIA } from './email.js';
+import { CONTACTOS_AUDITORIA, enviarCorreo as enviarCorreoServicio, hayServicioCorreo } from './email.js';
 
 // Identificadores de la plantilla de usada para enviar el resumen de auditoría.
 const EMAILJS_SERVICE_ID  = 'service_31xahnu';
@@ -671,23 +671,42 @@ function Auditoria({ usuario, tema, setTema }) {
 </body>
 </html>`;
 
-    // Esta solicitud manda el resumen HTML; los controles de PDF y archivos extra no se adjuntan aquí.
-    // Deshabilita temporalmente el formulario mientras se realiza la solicitud.
+    // Con el servicio de Workspace se envían también los archivos adjuntos;
+    // sin servicio configurado se conserva el envío original por EmailJS.
     setEnviando(true);
+    let envioExitoso = false;
     try {
-      const res = await enviarEmailJS(destino, asunto, htmlCorreo, usuario.nombre, usuario.email);
-      const texto = await res.text();
-      console.log('EmailJS status:', res.status, texto);
+      if (hayServicioCorreo) {
+        await enviarCorreoServicio({
+          destino,
+          asunto,
+          html: htmlCorreo,
+          nombreAuditor: usuario.nombre || usuario.email,
+          emailAuditor: usuario.email,
+          adjuntos: archivosExtra,
+        });
+      } else {
+        const res = await enviarEmailJS(destino, asunto, htmlCorreo, usuario.nombre, usuario.email);
+        const texto = await res.text();
+        console.log('EmailJS status:', res.status, texto);
+        if (!res.ok) {
+          throw new Error(texto || `EmailJS respondió con estado ${res.status}`);
+        }
+      }
+      envioExitoso = true;
     } catch (e) {
-      console.error('EmailJS error:', e);
+      console.error('No fue posible enviar el reporte por correo:', e);
+      triggerToast(`No se pudo enviar el correo: ${e.message || 'revisa la conexión'}`);
     }
-    setArchivosExtra([]);
-    setEmailDestinatarios([]);
-    setMensajeAdicional("");
+    if (envioExitoso) {
+      setArchivosExtra([]);
+      setEmailDestinatarios([]);
+      setMensajeAdicional("");
+      setIsEmailModalOpen(false);
+      setCorreoEnviado(true);
+      setTimeout(() => setCorreoEnviado(false), 5000);
+    }
     setEnviando(false);
-    setIsEmailModalOpen(false);
-    setCorreoEnviado(true);
-    setTimeout(() => setCorreoEnviado(false), 5000);
   };
 
   // Copia los campos de un registro existente al formulario para revisarlo o reutilizarlo.
@@ -2108,7 +2127,7 @@ function Auditoria({ usuario, tema, setTema }) {
                   className="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:bg-white outline-none"
                 />
               </div>
-              {/* Los adjuntos se muestran y pueden quitarse, pero no se incluyen en la llamada a EmailJS. */}
+              {/* Los adjuntos se envían con el correo cuando hay servicio de Workspace configurado. */}
               <div className="space-y-2">
                 <label className="w-full flex items-center gap-3 bg-slate-100 hover:bg-slate-200 border border-slate-300 p-3 rounded-xl cursor-pointer transition-colors">
                   <svg className="w-5 h-5 text-slate-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>

@@ -16,7 +16,10 @@ function doGet() {
 // Recibe el correo armado por la app y lo envía con los adjuntos en base64.
 function doPost(e) {
   try {
-    const datos = JSON.parse((e.postData && e.postData.contents) || '{}');
+    const datos = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (!e || !e.postData) {
+      console.log('Ejecución sin solicitud HTTP: para probar, abre la URL /exec o envía desde la app.');
+    }
     console.log('Solicitud recibida para: ' + (datos.to || 'sin destinatario'));
 
     if (!sesionValida(datos.token)) {

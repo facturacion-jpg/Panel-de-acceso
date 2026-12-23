@@ -5,7 +5,7 @@ import {
   guardarRevision,
   eliminarRevision,
 } from './db.js';
-import { enviarCorreo, emailValido, CONTACTOS_AUDITORIA } from './email.js';
+import { enviarCorreo as enviarCorreoServicio, emailValido, CONTACTOS_AUDITORIA } from './email.js';
 
 // Campos de observación que pide el acompañamiento previo. Se conservan como texto
 // editable y se identifican con las mismas claves que se usarán en la auditoría final.
@@ -347,7 +347,7 @@ export default function Acompanamiento({ usuario, registros, setRegistros, onVol
     setRegistroCorreo(null);
   };
 
-  // Valida los destinatarios y solicita el envío a EmailJS.
+  // Valida los destinatarios y solicita el envío al servicio de correo.
   const enviarCorreo = async () => {
     const objetivo = registroCorreo || form;
     const escritos = correoDestino.split(/[,;]+/).map((d) => d.trim()).filter(Boolean);
@@ -369,7 +369,7 @@ export default function Acompanamiento({ usuario, registros, setRegistros, onVol
     setErrorCorreo('');
     try {
       const datosCorreo = { ...objetivo, auditor: objetivo.auditor || usuario.email };
-      await enviarCorreo({
+      await enviarCorreoServicio({
         destino: destinos.join(','),
         asunto: config.asuntoCorreo(objetivo),
         html: construirHtmlCorreo(datosCorreo, mensajeCorreo.trim(), config),
@@ -597,7 +597,7 @@ export default function Acompanamiento({ usuario, registros, setRegistros, onVol
         </div>
       </section>
 
-      {/* Modal de correo: reutiliza el servicio EmailJS del reporte de auditoría. */}
+      {/* Modal de correo: envía el HTML del módulo por el servicio de correo configurado. */}
       {correoAbierto && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
