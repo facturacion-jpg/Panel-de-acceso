@@ -39,22 +39,18 @@ function BotonTema({ tema, onClick }) {
 function IniciarSesion({ mensaje, onLogin, onRegister, onRecover, tema, onToggleTheme }) {
   const [modo, setModo] = useState("ingresar");
   const [nombre, setNombre] = useState("");
-  const [email, setEmail] = useState("");
-  const [clave, setClave] = useState("");
-  // Aviso cuando se vuelve de un aplicativo con la sesión ya inválida.
-  const [avisoSesion, setAvisoSesion] = useState("");
+  // Si se vuelve desde un aplicativo con la sesión inválida, el correo ya conocido
+  // se precarga para que solo haga falta la contraseña.
+  const [email, setEmail] = useState(() => {
+    try { return sessionStorage.getItem("panel-accesos:correo-recordado") || ""; } catch { return ""; }
+  });
   useEffect(() => {
-    try {
-      const url = new URL(window.location.href);
-      if (!url.searchParams.has("sesion")) return;
-      url.searchParams.delete("sesion");
-      window.history.replaceState(null, "", url);
-      setAvisoSesion("Tu sesión no está activa. Inicia sesión de nuevo para continuar.");
-    } catch { /* URL no disponible: se ignora el aviso */ }
+    try { sessionStorage.removeItem("panel-accesos:correo-recordado"); } catch { /* sin almacenamiento */ }
   }, []);
+  const [clave, setClave] = useState("");
   const [error, setError] = useState(mensaje || "");
   const [cargando, setCargando] = useState(false);
-  useEffect(() => setError(mensaje || avisoSesion), [mensaje, avisoSesion]);
+  useEffect(() => setError(mensaje || ""), [mensaje]);
   const enviar = async (event) => {
     event.preventDefault(); setError(""); setCargando(true);
     try {

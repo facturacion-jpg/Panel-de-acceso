@@ -2329,11 +2329,6 @@ export default function App() {
     document.documentElement.dataset.theme = tema;
     try { localStorage.setItem('crearte:tema', tema); } catch (_) {}
   }, [tema]);
-  useEffect(() => {
-    // La verificación del correo es de la cuenta, no de la sesión: si la sesión
-    // ya no es válida se vuelve al panel, y el login explica el motivo.
-    if (estadoAcceso === "sin-sesion") window.location.replace("/?sesion=expirada");
-  }, [estadoAcceso]);
 
   if (verificandoAcceso) {
     return (
@@ -2398,7 +2393,15 @@ export default function App() {
 
           <button
             type="button"
-            onClick={() => signOut(auth)}
+            onClick={() => {
+              // Solo cuando el usuario decide salir: se recuerda el correo para
+              // que el login del panel lo precargue.
+              try {
+                const correoRecordado = auth.currentUser?.email;
+                if (correoRecordado) sessionStorage.setItem("panel-accesos:correo-recordado", correoRecordado);
+              } catch { /* almacenamiento bloqueado: se omite la precarga */ }
+              signOut(auth);
+            }}
             className="w-full mt-3 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-xl py-3 transition"
           >
             Cerrar sesión e ingresar con otra cuenta
