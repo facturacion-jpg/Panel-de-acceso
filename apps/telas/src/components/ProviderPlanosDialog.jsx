@@ -26,7 +26,11 @@ export default function ProviderPlanosDialog({ proveedores = [], user, onClose }
     (lista) => { setDocumentos(lista); setCargando(false); },
     (fallo) => {
       console.error("No se pudieron cargar los planos de proveedores:", fallo?.code || "error");
-      setError("No se pudieron cargar los planos. Revisa la conexión y las reglas de Firestore.");
+      setError(
+        fallo?.code === "permission-denied"
+          ? "Firestore rechazó la consulta de planos. Publica las reglas actualizadas (colección provider_documents) y confirma que tu cuenta tiene acceso a Telas."
+          : "No se pudieron cargar los planos. Revisa la conexión e inténtalo de nuevo."
+      );
       setCargando(false);
     }
   ), []);
