@@ -103,8 +103,8 @@ const MODOS = {
   },
   revision: {
     nombre: 'revisión',
-    titulo: 'Revisión y aprobación',
-    subtitulo: 'Registra las observaciones de revisión y aprobación. Se vinculan por referencia y lote.',
+    titulo: 'Revisión y aprobación - contra muestra',
+    subtitulo: 'Registra las observaciones de revisión y aprobación - contra muestras. Se vinculan por referencia y lote.',
     tituloDatos: 'Datos de la revisión',
     botonGuardar: 'Guardar revisión',
     botonActualizar: 'Actualizar revisión',
@@ -115,11 +115,11 @@ const MODOS = {
     vacioTitulo: 'Aún no hay revisiones registradas.',
     vacioAccion: 'Guardar revisión',
     tituloCorreo: 'Enviar revisión por correo',
-    encabezadoCorreo: 'Revisión y aprobación',
-    subtituloCorreo: 'Observaciones de revisión y aprobación',
+    encabezadoCorreo: 'Revisión y aprobación - contra muestras',
+    subtituloCorreo: 'Observaciones de revisión y aprobación - contra muestras',
     datosCorreo: 'Datos de la revisión',
     asuntoCorreo: (objetivo) =>
-      `Revisión y aprobación · Ref ${objetivo.referencia || 'S/N'} · Lote ${objetivo.loteNum || 'S/N'}`,
+      `Revisión y aprobación - contra muestras · Ref ${objetivo.referencia || 'S/N'} · Lote ${objetivo.loteNum || 'S/N'}`,
     msgEnviado: (destinos) => `Revisión enviada a ${destinos.join(', ')}`,
     toastCargado: (registro) =>
       `Revisión Ref ${registro.referencia || 'S/N'} cargada en el formulario`,
@@ -215,7 +215,7 @@ const construirHtmlCorreo = (registro, mensaje, config) => {
 
 // Pantalla independiente dentro de Auditorías: captura las observaciones previas
 // y mantiene un historial para que la auditoría final pueda vincularlas por ref + lote.
-// Con modo="revision" muestra la misma pantalla para Revisión y aprobación,
+// Con modo="revision" muestra la misma pantalla para Revisión y aprobación - contra muestras,
 // conservando registros separados de los acompañamientos.
 export default function Acompanamiento({ usuario, registros, setRegistros, onVolver, triggerToast, modo = 'acompanamiento' }) {
   const config = MODOS[modo] || MODOS.acompanamiento;

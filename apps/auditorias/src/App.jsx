@@ -1017,7 +1017,7 @@ function Auditoria({ usuario, tema, setTema, esAdministrador }) {
           {vista !== 'auditoria' && (
             <p className="hidden sm:block text-[11px] text-slate-500 font-medium truncate">
               {vista === 'revision'
-                ? 'Revisión y aprobación · Observaciones para aprobar el lote'
+                ? 'Revisión y aprobación - contra muestras · Observaciones para aprobar el lote'
                 : 'Acompañamiento previo · Observaciones antes de la auditoría final'}
             </p>
           )}
@@ -1043,7 +1043,7 @@ function Auditoria({ usuario, tema, setTema, esAdministrador }) {
                   className="flex items-center gap-2 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer shadow-sm"
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4"/><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                  <span>Revisión y aprobación</span>
+                  <span>Revisión y aprobación - contra muestras</span>
                 </button>
 
                 <button
@@ -1497,7 +1497,7 @@ function Auditoria({ usuario, tema, setTema, esAdministrador }) {
             className="flex flex-col items-center gap-1 py-2.5 text-sky-700 cursor-pointer"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4"/><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-            <span className="text-[11px] font-semibold leading-tight text-center">Revisión y aprobación</span>
+            <span className="text-[11px] font-semibold leading-tight text-center">Revisión y aprobación - contra muestras</span>
           </button>
           <button type="button" onClick={() => setIsHistorialOpen(true)} className="flex flex-col items-center gap-1 py-2.5 text-slate-600 cursor-pointer">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 7v10c0 2 1.5 3 3.5 3h9c2 0 3.5-1 3.5-3V7c0-2-1.5-3-3.5-3h-9C5.5 4 4 5 4 7zm0 5h16M9 4v16"/></svg>
