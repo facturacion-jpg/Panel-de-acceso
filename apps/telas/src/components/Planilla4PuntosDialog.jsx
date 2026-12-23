@@ -8,7 +8,9 @@ const blankRows = () => Array.from({ length: 40 }, (_, index) => ({
   d1: "", d2: "", d3: "", d4: "", packageWeight: "",
   realWeight: "", notes: "",
   // Campos de la matriz de chequeos internos (uno por rollo).
-  rto: "", cambioLargo: "", tipoCambio: "", cambioAncho: "",
+  pesoFicha: "", pesoRealGramaje: "", anchoM: "", rto: "",
+  tipoCambio: "", cambioLargo: "", tipoCambioAncho: "", cambioAncho: "",
+  viro: "",
   solidezLavadoManchado: "", solidezLavado: "",
   froteHumedo: "", froteSeco: "",
   accionesMejora: "", responsable: ""
@@ -16,6 +18,7 @@ const blankRows = () => Array.from({ length: 40 }, (_, index) => ({
 
 export const makeBlankPlanilla = () => ({
   // Datos generales del lote que vienen de la matriz de chequeos internos.
+  proveedor: "",
   campana: "",
   tintoreria: "",
   colorCodigo: "",
@@ -31,7 +34,7 @@ export const makeBlankPlanilla = () => ({
 });
 
 const PLANILLA_KEYS = [
-  "campana", "tintoreria", "colorCodigo", "refLeonisa",
+  "proveedor", "campana", "tintoreria", "colorCodigo", "refLeonisa",
   "maxPointsPerRoll", "maxLotAverage", "maxPercentOverLimit", "nominalWeight",
   "weightTolerance", "minUsableWidth", "maxWeightDifference"
 ];
@@ -57,18 +60,27 @@ const CAMPOS_ESTANDAR = [
   ["maxWeightDifference", "Diferencia máxima de peso (± %)"]
 ];
 
-// Campos de la matriz de chequeos internos del Excel. Los que ya existen en la
-// planilla (peso por ficha = gramaje nominal, peso real = gramaje calculado,
-// ancho = ancho útil) no se duplican.
+// Escala gris de solidez (AATCC): 5 = sin cambio, 1 = cambio severo; admite medios pasos.
+const OPCIONES_SOLIDEZ = ["5", "4-5", "4", "3-4", "3", "2-3", "2", "1-2", "1"];
+const OPCIONES_TIPO_CAMBIO = ["Sin cambio", "Encogimiento", "Estiramiento"];
+// Proveedores de la hoja LISTAS del Excel.
+const PROVEEDORES = ["Millar", "Promarcas", "Disex", "Suratex", "Sodimco", "Pamplona", "El Globo", "Microdenier", "Catnat", "Iblu", "Creajeans", "Crearte"];
+
+// Campos de la matriz de chequeos internos del Excel, en el mismo orden de columnas.
 const CAMPOS_CHEQUEO = [
+  ["pesoFicha", "Peso por ficha (g/m²)", "number"],
+  ["pesoRealGramaje", "Peso real (g/m²)", "number"],
+  ["anchoM", "Ancho (m)", "number"],
   ["rto", "RTO", "number"],
+  ["tipoCambio", "Tipo de cambio", "select", OPCIONES_TIPO_CAMBIO],
   ["cambioLargo", "% Largo", "number"],
-  ["tipoCambio", "Tipo de cambio", "text"],
+  ["tipoCambioAncho", "Tipo de cambio", "select", OPCIONES_TIPO_CAMBIO],
   ["cambioAncho", "% Ancho", "number"],
-  ["solidezLavadoManchado", "Solidez lavado manchado", "text"],
-  ["solidezLavado", "Solidez lavado (tono/color)", "text"],
-  ["froteHumedo", "Frote húmedo (mín)", "text"],
-  ["froteSeco", "Frote seco (mín)", "text"],
+  ["viro", "Viro %", "number"],
+  ["solidezLavadoManchado", "Solidez lavado manchado", "select", OPCIONES_SOLIDEZ],
+  ["solidezLavado", "Solidez lavado (tono/color)", "select", OPCIONES_SOLIDEZ],
+  ["froteHumedo", "Frote húmedo (mín)", "select", OPCIONES_SOLIDEZ],
+  ["froteSeco", "Frote seco (mín)", "select", OPCIONES_SOLIDEZ],
   ["accionesMejora", "Acciones de mejora", "text"],
   ["responsable", "Responsable", "text"]
 ];
@@ -110,7 +122,15 @@ export default function Planilla4PuntosDialog({ value, info = {}, onChange, onCl
 
         <div className="p4-summary-grid">
           <div className="p4-readonly-standard"><small>Tela</small><strong>{info.fabric || "—"}</strong></div>
-          <div className="p4-readonly-standard"><small>Proveedor</small><strong>{info.supplier || "—"}</strong></div>
+          <label className="p4-readonly-standard">
+            <small>Proveedor</small>
+            <select value={value.proveedor ?? ""} onChange={(event) => updateField("proveedor", event.target.value)}>
+              <option value="">{info.supplier ? `${info.supplier} (inspección)` : "Selecciona un proveedor"}</option>
+              {PROVEEDORES.map((proveedor) => (
+                <option key={proveedor} value={proveedor}>{proveedor}</option>
+              ))}
+            </select>
+          </label>
           <div className="p4-readonly-standard"><small>Fecha</small><strong>{info.date || "—"}</strong></div>
           <div className="p4-readonly-standard"><small>Remisión</small><strong>{info.remision || "—"}</strong></div>
           {CAMPOS_LOTE.map(([key, label]) => (
@@ -194,17 +214,28 @@ export default function Planilla4PuntosDialog({ value, info = {}, onChange, onCl
               <tbody>{value.rows.map((row, index) => (
                 <tr key={row.id}>
                   <td>{row.roll}</td>
-                  {CAMPOS_CHEQUEO.map(([key, label, type]) => (
+                  {CAMPOS_CHEQUEO.map(([key, label, type, opciones]) => (
                     <td key={key}>
-                      <input
-                        type={type}
-                        min={type === "number" ? "0" : undefined}
-                        step={type === "number" ? "any" : undefined}
-                        className={key === "accionesMejora" || key === "responsable" ? "p4-check-wide" : undefined}
-                        aria-label={`${label} del rollo ${index + 1}`}
-                        value={row[key] ?? ""}
-                        onChange={(event) => updateRow(index, key, event.target.value)}
-                      />
+                      {type === "select" ? (
+                        <select
+                          aria-label={`${label} del rollo ${index + 1}`}
+                          value={row[key] ?? ""}
+                          onChange={(event) => updateRow(index, key, event.target.value)}
+                        >
+                          <option value="">—</option>
+                          {opciones.map((opcion) => <option key={opcion} value={opcion}>{opcion}</option>)}
+                        </select>
+                      ) : (
+                        <input
+                          type={type}
+                          min={type === "number" ? "0" : undefined}
+                          step={type === "number" ? "any" : undefined}
+                          className={key === "accionesMejora" || key === "responsable" ? "p4-check-wide" : undefined}
+                          aria-label={`${label} del rollo ${index + 1}`}
+                          value={row[key] ?? ""}
+                          onChange={(event) => updateRow(index, key, event.target.value)}
+                        />
+                      )}
                     </td>
                   ))}
                 </tr>

@@ -253,7 +253,7 @@ html[data-theme="dark"] .p4-standard-note span { color: #b9c2cf }
 html[data-theme="dark"] .p4-readonly-standard { background: #242424 }
 html[data-theme="dark"] .p4-readonly-standard strong { color: #e5e5e5 }
 html[data-theme="dark"] .p4-readonly-standard small { color: #b9c2cf }
-html[data-theme="dark"] .p4-readonly-standard input { background: #242424; color: #e5e5e5; border-color: #454545 }
+html[data-theme="dark"] .p4-readonly-standard input, html[data-theme="dark"] .p4-readonly-standard select { background: #242424; color: #e5e5e5; border-color: #454545 }
 html[data-theme="dark"] .p4-table-toggle-hint { color: #b9c2cf }
 html[data-theme="dark"] .p4-actions > span { color: #e5e5e5 }
 html[data-theme="dark"] .p4-actions .button.secondary { background: #2e2e2e; color: #e5e5e5; border-color: #454545 }
@@ -265,7 +265,20 @@ html[data-theme="dark"] .p4-table tbody tr:hover td { background-color: #242424 
 html[data-theme="dark"] .p4-table td:first-child { background: #242424 }
 html[data-theme="dark"] .p4-table tbody tr:nth-child(even) td:first-child { background: #242424 }
 html[data-theme="dark"] .p4-table tbody tr:hover td:first-child { background: #242424 }
+html[data-theme="dark"] .provider-planos-tool { background: linear-gradient(145deg, #242424 0%, #242424 100%) }
+html[data-theme="dark"] .provider-planos-tool .inspection-tool-icon { background: #262626; color: #ffd54a }
+html[data-theme="dark"] .provider-planos-tool .inspection-tool-action { color: #ffd54a }
+html[data-theme="dark"] .pp-upload, html[data-theme="dark"] .pp-provider { background: #242424; border-color: #454545 }
+html[data-theme="dark"] .pp-upload h3, html[data-theme="dark"] .pp-list h3, html[data-theme="dark"] .pp-provider summary { color: #e5e5e5 }
+html[data-theme="dark"] .pp-list h3 small, html[data-theme="dark"] .pp-provider summary span, html[data-theme="dark"] .pp-empty, html[data-theme="dark"] .pp-file-name { color: #b9c2cf }
+html[data-theme="dark"] .pp-field { color: #e5e5e5 }
+html[data-theme="dark"] .pp-field select, html[data-theme="dark"] .pp-field input[type="text"], html[data-theme="dark"] .pp-field input[type="file"] { background: #242424; color: #e5e5e5; border-color: #454545 }
+html[data-theme="dark"] .pp-doc-info strong { color: #e5e5e5 }
+html[data-theme="dark"] .pp-doc-info small { color: #b9c2cf }
+html[data-theme="dark"] .pp-docs li { border-top-color: #454545 }
+html[data-theme="dark"] .pp-delete { color: #ff9a9d }
 html[data-theme="dark"] .p4-table input { background: #242424; color: #e5e5e5 }
+html[data-theme="dark"] .p4-table select { background: #242424; color: #e5e5e5; border: 1px solid #454545 }
 html[data-theme="dark"] .p4-calculated { background: #242424; color: #e5e5e5 }
 html[data-theme="dark"] .p4-status { background: #242424; color: #e5e5e5 }
 html[data-theme="dark"] .p4-status.acepta { background: #262626; color: #6fdca6 }

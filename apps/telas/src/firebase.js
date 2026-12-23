@@ -1,6 +1,7 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import { initializeFirestore } from 'firebase/firestore';
+import { getStorage } from 'firebase/storage';
 
 const config = {
   apiKey: 'AIzaSyA1__VruS3tHvNpeMpg6g50-5NyNmcMXlQ',
@@ -15,4 +16,5 @@ const config = {
 const firebaseApp = getApps().length ? getApp() : initializeApp(config);
 export const auth = getAuth(firebaseApp);
 export const db = initializeFirestore(firebaseApp, { experimentalForceLongPolling: true });
+export const storage = getStorage(firebaseApp);
 export const ADMIN_EMAIL = 'grupocontable2130@gmail.com';

@@ -97,7 +97,7 @@ export default function InspectionDatabase({
                 const planilla = summarizePlanilla(datos);
                 const rows = datos.rows || [];
                 const filled = rows.map((row, index) => ({ row, result: planilla.results[index] })).filter(({ row }) => [row.meters, row.width, row.d1, row.d2, row.d3, row.d4, row.packageWeight, row.realWeight, row.notes].some((value) => value !== "" && value !== undefined));
-                const chequeoKeys = ["rto", "cambioLargo", "tipoCambio", "cambioAncho", "solidezLavadoManchado", "solidezLavado", "froteHumedo", "froteSeco", "accionesMejora", "responsable"];
+                const chequeoKeys = ["pesoFicha", "pesoRealGramaje", "anchoM", "rto", "tipoCambio", "cambioLargo", "tipoCambioAncho", "cambioAncho", "viro", "solidezLavadoManchado", "solidezLavado", "froteHumedo", "froteSeco", "accionesMejora", "responsable"];
                 const chequeos = rows.filter((row) => chequeoKeys.some((key) => row[key] !== "" && row[key] !== undefined));
                 return <>
                   <p><b>Resultado del lote:</b> {planilla.overall} · Promedio: {planilla.average ?? "—"} puntos/100 yd² · Sobre el límite: {planilla.percentOver === null ? "—" : `${planilla.percentOver}%`}</p>
@@ -105,7 +105,7 @@ export default function InspectionDatabase({
                   {chequeos.length > 0 && <>
                     <h4>Chequeos internos</h4>
                     {(datos.campana || datos.tintoreria || datos.colorCodigo || datos.refLeonisa) && <p><b>Lote:</b> {[datos.campana && `Campaña ${datos.campana}`, datos.tintoreria && `Tintorería ${datos.tintoreria}`, datos.colorCodigo && `Color ${datos.colorCodigo}`, datos.refLeonisa && `Ref Leonisa ${datos.refLeonisa}`].filter(Boolean).join(" · ")}</p>}
-                    <div className="database-detail-table"><table><thead><tr><th>Rollo</th><th>RTO</th><th>% Largo</th><th>Tipo cambio</th><th>% Ancho</th><th>Sol. manchado</th><th>Sol. lavado</th><th>F. húmedo</th><th>F. seco</th><th>Acciones</th><th>Responsable</th></tr></thead><tbody>{chequeos.map((row) => <tr key={row.id}><td>{row.roll}</td>{chequeoKeys.map((key) => <td key={key}>{row[key] || "—"}</td>)}</tr>)}</tbody></table></div>
+                    <div className="database-detail-table"><table><thead><tr><th>Rollo</th><th>Peso ficha</th><th>Peso real</th><th>Ancho (m)</th><th>RTO</th><th>Tipo cambio</th><th>% Largo</th><th>Tipo cambio</th><th>% Ancho</th><th>Viro %</th><th>Sol. manchado</th><th>Sol. lavado</th><th>F. húmedo</th><th>F. seco</th><th>Acciones</th><th>Responsable</th></tr></thead><tbody>{chequeos.map((row) => <tr key={row.id}><td>{row.roll}</td>{chequeoKeys.map((key) => <td key={key}>{row[key] || "—"}</td>)}</tr>)}</tbody></table></div>
                   </>}
                 </>;
               })()}

@@ -1,0 +1,16 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Planos de proveedores de Telas: cualquier sesión autenticada puede leerlos
+    // (la app ya exige acceso al aplicativo) y solo el autor escribe en su carpeta.
+    match /provider_documents/{uid}/{archivo} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.size > 0
+        && request.resource.size <= 10 * 1024 * 1024;
+      allow update: if false;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}

@@ -108,6 +108,35 @@ service cloud.firestore {
             || (resource.data.ownerUid == request.auth.uid && hasAppAccess(resource.data.appId))));
     }
 
+    // Planos/documentos por proveedor del aplicativo Telas. Los metadatos viven
+    // aquí; el archivo se guarda en Storage con la misma ruta declarada.
+    match /provider_documents/{documentoId} {
+      allow read: if signedIn() && hasAppAccess('telas');
+      allow create: if signedIn()
+        && hasAppAccess('telas')
+        && request.resource.data.keys().hasOnly([
+          'proveedor', 'nombre', 'descripcion', 'contentType', 'tamano',
+          'storagePath', 'subidoPor', 'subidoPorUid', 'fecha', 'fechaTexto'
+        ])
+        && request.resource.data.proveedor is string
+        && request.resource.data.proveedor.size() > 0
+        && request.resource.data.nombre is string
+        && request.resource.data.descripcion is string
+        && request.resource.data.contentType is string
+        && request.resource.data.tamano is number
+        && request.resource.data.tamano > 0
+        && request.resource.data.tamano <= 10 * 1024 * 1024
+        && request.resource.data.storagePath is string
+        && request.resource.data.storagePath.matches('^provider_documents/' + request.auth.uid + '/[^/]+$')
+        && request.resource.data.subidoPor == request.auth.token.email
+        && request.resource.data.subidoPorUid == request.auth.uid
+        && request.resource.data.fecha == request.time
+        && request.resource.data.fechaTexto is string;
+      allow update: if false;
+      allow delete: if isAccessAdmin()
+        || (signedIn() && resource.data.subidoPorUid == request.auth.uid);
+    }
+
     // --- Refuerzo exclusivo de Auditorías (no altera Tallas ni Telas) ---
     function verifiedAuth() {
       return request.auth != null && request.auth.token.email_verified == true;

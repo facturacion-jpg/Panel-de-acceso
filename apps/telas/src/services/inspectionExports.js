@@ -28,8 +28,8 @@ const createFileName = (record, extension) => {
   const info = record.info || {};
   return `${safeBaseName(`inspeccion-${info.date || ""}-${info.fabric || "telas"}`)}.${extension}`;
 };
-const chequeoKeys = ["rto", "cambioLargo", "tipoCambio", "cambioAncho", "solidezLavadoManchado", "solidezLavado", "froteHumedo", "froteSeco", "accionesMejora", "responsable"];
-const chequeoHeaders = ["Rollo", "RTO", "% Largo", "Tipo de cambio", "% Ancho", "Solidez lavado manchado", "Solidez lavado", "Frote húmedo", "Frote seco", "Acciones de mejora", "Responsable"];
+const chequeoKeys = ["pesoFicha", "pesoRealGramaje", "anchoM", "rto", "tipoCambio", "cambioLargo", "tipoCambioAncho", "cambioAncho", "viro", "solidezLavadoManchado", "solidezLavado", "froteHumedo", "froteSeco", "accionesMejora", "responsable"];
+const chequeoHeaders = ["Rollo", "Peso por ficha (g/m²)", "Peso real (g/m²)", "Ancho (m)", "RTO", "Tipo de cambio (% largo)", "% Largo", "Tipo de cambio (% ancho)", "% Ancho", "Viro %", "Solidez lavado manchado", "Solidez lavado", "Frote húmedo", "Frote seco", "Acciones de mejora", "Responsable"];
 const chequeoRowsDe = (record) => (record.planilla4Puntos?.rows || [])
   .filter((row) => chequeoKeys.some((key) => row[key] !== "" && row[key] !== undefined))
   .map((row) => [row.roll, ...chequeoKeys.map((key) => row[key])]);

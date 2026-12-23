@@ -1,0 +1,165 @@
+.provider-planos-dialog {
+  width: min(1100px, calc(100vw - 48px));
+  height: auto;
+  max-height: calc(100dvh - 48px);
+  min-height: 0;
+}
+
+.pp-upload {
+  flex: 0 0 auto;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border: 1px solid #e4ebe5;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.pp-upload h3,
+.pp-list h3 {
+  margin: 0 0 10px;
+  color: #243044;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.pp-list h3 small {
+  color: #5b6673;
+  font-weight: 600;
+}
+
+.pp-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+
+.pp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  color: #344257;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.pp-field-wide {
+  grid-column: 1 / -1;
+}
+
+.pp-field select,
+.pp-field input[type="text"],
+.pp-field input[type="file"] {
+  min-width: 0;
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid #d7dee8;
+  border-radius: 8px;
+  background: #fff;
+  color: #171717;
+  font-size: 12.5px;
+  font-weight: 400;
+}
+
+.pp-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.pp-file-name {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+  color: #536258;
+  font-size: 11.5px;
+}
+
+.pp-list {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  padding-right: 2px;
+}
+
+.pp-provider {
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border: 1px solid #e4ebe5;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.pp-provider summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  color: #243044;
+  font-size: 13px;
+}
+
+.pp-provider summary span {
+  color: #5b6673;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.pp-docs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pp-docs li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed #e4ebe5;
+}
+
+.pp-doc-info {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pp-doc-info strong {
+  display: block;
+  overflow-wrap: anywhere;
+  color: #243044;
+  font-size: 12.5px;
+}
+
+.pp-doc-info small {
+  color: #5b6673;
+  font-size: 11px;
+}
+
+.pp-delete {
+  color: #a64e40;
+}
+
+.pp-empty {
+  color: #5b6673;
+  font-size: 12px;
+}
+
+@media (max-width: 760px) {
+  .pp-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pp-docs li {
+    flex-wrap: wrap;
+  }
+
+  .pp-doc-info {
+    flex-basis: 100%;
+  }
+}

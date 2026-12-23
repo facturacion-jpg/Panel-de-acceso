@@ -19,6 +19,7 @@ import {
   getDoc,
   getDocs,
   query,
+  serverTimestamp,
   setDoc,
   setLogLevel,
   updateDoc,
@@ -57,6 +58,7 @@ const CORREOS = {
   adminClaim: 'admin-claim@ejemplo.test',
   adminDoc: 'admin-doc@ejemplo.test',
   tallas: 'tallas@ejemplo.test',
+  telas: 'telas@ejemplo.test',
 };
 
 const UIDS = {
@@ -68,6 +70,7 @@ const UIDS = {
   adminDoc: 'syn-u-admin-doc',
   modUI: 'syn-u-ui-tampered',
   tallas: 'syn-u-tallas',
+  telas: 'syn-u-telas',
 };
 
 let env;
@@ -100,6 +103,9 @@ const CTX = {
   }),
   tallas: () => contexto('tallas', UIDS.tallas, {
     email: CORREOS.tallas, email_verified: true,
+  }),
+  telas: () => contexto('telas', UIDS.telas, {
+    email: CORREOS.telas, email_verified: true,
   }),
 };
 
@@ -166,6 +172,7 @@ beforeEach(async () => {
       [CORREOS.propietario, { crearte: true, tallas: true }],
       [CORREOS.otro, { crearte: true }],
       [CORREOS.tallas, { tallas: true }],
+      [CORREOS.telas, { telas: true }],
     ];
     for (const [email, access] of permisos) {
       await setDoc(doc(db, 'app_access', email), { email, access });
@@ -183,6 +190,23 @@ beforeEach(async () => {
     await setDoc(doc(db, 'app_records', 'syn-rec-telas-01'), {
       appId: 'telas', recordType: 'inspection',
       ownerUid: UIDS.tallas, ownerEmail: CORREOS.tallas,
+    });
+    const metadatosPlano = (uid, email) => ({
+      proveedor: 'Proveedor Sintético',
+      nombre: 'plano-sintetico.pdf',
+      descripcion: '',
+      contentType: 'application/pdf',
+      tamano: 1024,
+      storagePath: `provider_documents/${uid}/syn-plano.pdf`,
+      subidoPor: email,
+      subidoPorUid: uid,
+      fechaTexto: '2026-12-23T00:00:00.000Z',
+    });
+    await setDoc(doc(db, 'provider_documents', 'syn-doc-propio'), {
+      ...metadatosPlano(UIDS.telas, CORREOS.telas), fecha: new Date(),
+    });
+    await setDoc(doc(db, 'provider_documents', 'syn-doc-ajeno'), {
+      ...metadatosPlano(UIDS.otro, CORREOS.otro), fecha: new Date(),
     });
   });
 });
@@ -279,5 +303,54 @@ describe('Matriz rol × operación × colección (solo datos sintéticos)', () =
     const tallas = CTX.tallas().firestore();
     await verificar(getDocs(query(collection(tallas, 'app_records'), where('appId', '==', 'tallas'))), 'LIST', '/app_records?appId=tallas', 'tallas', true);
     await verificar(getDoc(doc(tallas, 'app_records', 'syn-rec-telas-01')), 'GET', '/app_records/syn-rec-telas-01', 'tallas', false);
+  });
+
+  describe('provider_documents (planos de proveedores de Telas)', () => {
+    const metadatos = (uid, email, sobreescrituras = {}) => ({
+      proveedor: 'Proveedor Sintético',
+      nombre: 'plano-sintetico.pdf',
+      descripcion: '',
+      contentType: 'application/pdf',
+      tamano: 1024,
+      storagePath: `provider_documents/${uid}/syn-plano.pdf`,
+      subidoPor: email,
+      subidoPorUid: uid,
+      fecha: serverTimestamp(),
+      fechaTexto: '2026-12-23T00:00:00.000Z',
+      ...sobreescrituras,
+    });
+
+    test('anónimo: denegado', async () => {
+      const db = CTX.anon().firestore();
+      await verificar(getDoc(doc(db, 'provider_documents', 'syn-doc-ajeno')), 'GET', '/provider_documents/syn-doc-ajeno', 'anon', false);
+      await verificar(setDoc(doc(db, 'provider_documents', 'syn-new-anon'), metadatos(UIDS.telas, CORREOS.telas)), 'CREATE', '/provider_documents', 'anon', false);
+    });
+
+    test('sin acceso a Telas: denegado', async () => {
+      const db = CTX.otro().firestore();
+      await verificar(getDocs(collection(db, 'provider_documents')), 'LIST', '/provider_documents', 'otro', false);
+      await verificar(setDoc(doc(db, 'provider_documents', 'syn-new-otro'), metadatos(UIDS.otro, CORREOS.otro)), 'CREATE', '/provider_documents', 'otro', false);
+    });
+
+    test('con acceso a Telas: consulta compartida y subida propia', async () => {
+      const db = CTX.telas().firestore();
+      await verificar(getDocs(collection(db, 'provider_documents')), 'LIST', '/provider_documents', 'telas', true);
+      await verificar(getDoc(doc(db, 'provider_documents', 'syn-doc-ajeno')), 'GET', '/provider_documents/syn-doc-ajeno', 'telas', true);
+      await verificar(setDoc(doc(db, 'provider_documents', 'syn-doc-nuevo'), metadatos(UIDS.telas, CORREOS.telas)), 'CREATE', '/provider_documents', 'telas', true);
+    });
+
+    test('no se puede falsificar autor, uid ni la ruta del archivo', async () => {
+      const db = CTX.telas().firestore();
+      await verificar(setDoc(doc(db, 'provider_documents', 'syn-fake-autor'), metadatos(UIDS.telas, CORREOS.telas, { subidoPor: CORREOS.otro })), 'CREATE-FAKE-AUTHOR', '/provider_documents', 'telas', false);
+      await verificar(setDoc(doc(db, 'provider_documents', 'syn-fake-uid'), metadatos(UIDS.telas, CORREOS.telas, { subidoPorUid: UIDS.otro })), 'CREATE-FAKE-UID', '/provider_documents', 'telas', false);
+      await verificar(setDoc(doc(db, 'provider_documents', 'syn-fake-ruta'), metadatos(UIDS.telas, CORREOS.telas, { storagePath: `provider_documents/${UIDS.otro}/plano.pdf` })), 'CREATE-FAKE-PATH', '/provider_documents', 'telas', false);
+    });
+
+    test('no se puede editar ni borrar el plano de otro; sí borrar el propio', async () => {
+      const db = CTX.telas().firestore();
+      await verificar(updateDoc(doc(db, 'provider_documents', 'syn-doc-propio'), { descripcion: 'x' }), 'UPDATE', '/provider_documents/syn-doc-propio', 'telas', false);
+      await verificar(deleteDoc(doc(db, 'provider_documents', 'syn-doc-ajeno')), 'DELETE', '/provider_documents/syn-doc-ajeno', 'telas', false);
+      await verificar(deleteDoc(doc(db, 'provider_documents', 'syn-doc-propio')), 'DELETE', '/provider_documents/syn-doc-propio', 'telas', true);
+    });
   });
 });

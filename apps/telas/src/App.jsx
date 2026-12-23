@@ -11,6 +11,7 @@ import {
   Save,
   ShieldCheck,
   Sparkles,
+  Upload,
   X
 } from "lucide-react";
 
@@ -20,6 +21,7 @@ import SummaryCards from "./components/SummaryCards.jsx";
 import EmailComposer from "./components/EmailComposer.jsx";
 import InspectionDatabase from "./components/InspectionDatabase.jsx";
 import FinalDecisionPanel from "./components/FinalDecisionPanel.jsx";
+import ProviderPlanosDialog from "./components/ProviderPlanosDialog.jsx";
 import Planilla4PuntosDialog, { makeBlankPlanilla, restorePlanilla } from "./components/Planilla4PuntosDialog.jsx";
 
 import {
@@ -119,6 +121,7 @@ export default function App() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [planilla4Puntos, setPlanilla4Puntos] = useState(makeBlankPlanilla);
   const [planillaOpen, setPlanillaOpen] = useState(false);
+  const [providerPlanosOpen, setProviderPlanosOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [formError, setFormError] = useState("");
   const [saveError, setSaveError] = useState("");
@@ -155,7 +158,7 @@ export default function App() {
   }, [user?.uid]);
 
   useEffect(() => {
-    if (!emailDialogOpen && !databaseOpen && !helpOpen && !planillaOpen) return undefined;
+    if (!emailDialogOpen && !databaseOpen && !helpOpen && !planillaOpen && !providerPlanosOpen) return undefined;
 
     const previousOverflow = document.body.style.overflow;
     const closeOnEscape = (event) => {
@@ -164,6 +167,7 @@ export default function App() {
         setDatabaseOpen(false);
         setHelpOpen(false);
         setPlanillaOpen(false);
+        setProviderPlanosOpen(false);
       }
     };
 
@@ -174,7 +178,7 @@ export default function App() {
       document.removeEventListener("keydown", closeOnEscape);
       document.body.style.overflow = previousOverflow;
     };
-  }, [emailDialogOpen, databaseOpen, helpOpen, planillaOpen]);
+  }, [emailDialogOpen, databaseOpen, helpOpen, planillaOpen, providerPlanosOpen]);
 
   const calculated = useMemo(
     () =>
@@ -265,14 +269,14 @@ export default function App() {
       .filter(({ row }) => [row.meters, row.width, row.d1, row.d2, row.d3, row.d4, row.packageWeight, row.realWeight, row.notes].some((value) => value !== "" && value !== undefined))
       .map(({ row, result }) => [row.roll, row.meters, row.width, row.d1, row.d2, row.d3, row.d4, result.totalPoints, result.pointsPer100, result.result4, row.packageWeight, row.realWeight, result.weightDifference, result.gramaje, result.weightStatus, row.notes]);
     const summaryRows = [
-      ["Fecha", info.date], ["Proveedor", info.supplier], ["Tela", info.fabric], ["Remisión", info.remision],
+      ["Fecha", info.date], ["Proveedor", planilla4Puntos.proveedor || info.supplier], ["Tela", info.fabric], ["Remisión", info.remision],
       ["Campaña", planilla4Puntos.campana], ["Tintorería", planilla4Puntos.tintoreria],
       ["Color - código", planilla4Puntos.colorCodigo], ["Ref Leonisa", planilla4Puntos.refLeonisa],
       ["Rollos inspeccionados (planilla)", planilla.complete.length], ["Promedio puntos/100 yd²", planilla.average],
       ["Rollos sobre el límite", planilla.overLimit], ["Porcentaje sobre el límite", planilla.percentOver === null ? "Pendiente" : `${planilla.percentOver}%`],
       ["Resultado Planilla 4 puntos", planilla.overall], ["Decisión final de la tela", finalDecision.verdict]
     ];
-    const chequeoKeys = ["rto", "cambioLargo", "tipoCambio", "cambioAncho", "solidezLavadoManchado", "solidezLavado", "froteHumedo", "froteSeco", "accionesMejora", "responsable"];
+    const chequeoKeys = ["pesoFicha", "pesoRealGramaje", "anchoM", "rto", "tipoCambio", "cambioLargo", "tipoCambioAncho", "cambioAncho", "viro", "solidezLavadoManchado", "solidezLavado", "froteHumedo", "froteSeco", "accionesMejora", "responsable"];
     const chequeoRows = (planilla4Puntos.rows || [])
       .filter((row) => chequeoKeys.some((key) => row[key] !== "" && row[key] !== undefined))
       .map((row) => [row.roll, ...chequeoKeys.map((key) => row[key])]);
@@ -281,7 +285,7 @@ export default function App() {
       <h2 style="margin:0 0 4px;color:#17233a;">CREARTE BY CONFECCIONARTE</h2><p style="margin:0 0 18px;color:#596579;">Reporte completo de inspección de telas · ${escapeHtml(info.date)} · ${escapeHtml(info.fabric)}</p>
       <h3>Resumen de inspección</h3>${table(["Dato", "Resultado"], summaryRows)}
       <h3>Planilla 4 puntos</h3>${table(["Rollo", "Metros", "Ancho útil", "D1", "D2", "D3", "D4", "Puntos", "Puntos/100 yd²", "4 puntos", "Peso empaque", "Peso real", "Dif. peso %", "Gramaje", "Peso/gramaje", "Observaciones"], planillaRows)}
-      ${chequeoRows.length ? `<h3>Chequeos internos</h3>${table(["Rollo", "RTO", "% Largo", "Tipo de cambio", "% Ancho", "Solidez lavado manchado", "Solidez lavado", "Frote húmedo", "Frote seco", "Acciones de mejora", "Responsable"], chequeoRows)}` : ""}
+      ${chequeoRows.length ? `<h3>Chequeos internos</h3>${table(["Rollo", "Peso por ficha (g/m²)", "Peso real (g/m²)", "Ancho (m)", "RTO", "Tipo de cambio (% largo)", "% Largo", "Tipo de cambio (% ancho)", "% Ancho", "Viro %", "Solidez lavado manchado", "Solidez lavado", "Frote húmedo", "Frote seco", "Acciones de mejora", "Responsable"], chequeoRows)}` : ""}
       <h3>Evidencia de la decisión final</h3>${table(["Criterio", "Resultado", "Referencia", "Estado", "Origen"], evidenceRows)}
       <h3>Registro tradicional de rollos</h3>${table(["Rollo", "Largo (m)", "Ancho (cm)", "D1", "D2", "D3", "D4", "Puntos", "Puntos/100 yd²", "Estado", "Observaciones"], inspectedRolls.map((roll) => [roll.roll, roll.length, roll.width, roll.d1, roll.d2, roll.d3, roll.d4, roll.totalPoints, roll.pointsPer100, roll.decision, roll.notes]))}
     </div>`;
@@ -369,6 +373,13 @@ export default function App() {
       : [];
     return [...new Set(matching.length ? matching : masterRecords.map((record) => record.fabric))].sort((a, b) => a.localeCompare(b, "es"));
   }, [masterRecords, info.supplier]);
+
+  // Proveedores activos: los que tienen al menos una tela en el master.
+  const proveedoresActivos = useMemo(
+    () => [...new Set(masterRecords.map((record) => record.supplier).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b, "es")),
+    [masterRecords]
+  );
 
   const updatePlanilla4Puntos = (value) => {
     setPlanilla4Puntos(value);
@@ -635,6 +646,13 @@ export default function App() {
               <strong>Planilla 4 puntos</strong>
               <small>Defectos, puntos, peso real y gramaje por rollo.</small>
               <span className="inspection-tool-action">Abrir planilla <ArrowDownToLine size={15}/></span>
+            </button>
+            <button className="inspection-tool-card provider-planos-tool" type="button" onClick={() => setProviderPlanosOpen(true)} aria-haspopup="dialog" aria-expanded={providerPlanosOpen}>
+              <span className="inspection-tool-number">02</span>
+              <span className="inspection-tool-icon"><Upload size={22}/></span>
+              <strong>Planos de proveedores</strong>
+              <small>Sube y consulta el plano de cada proveedor activo.</small>
+              <span className="inspection-tool-action">Subir proveedor <ArrowDownToLine size={15}/></span>
             </button>
           </div>
         </section>
@@ -927,6 +945,13 @@ export default function App() {
           onChange={updatePlanilla4Puntos}
           onReset={handleResetPlanilla4Puntos}
           onClose={() => setPlanillaOpen(false)}
+        />
+      )}
+      {providerPlanosOpen && (
+        <ProviderPlanosDialog
+          proveedores={proveedoresActivos}
+          user={user}
+          onClose={() => setProviderPlanosOpen(false)}
         />
       )}
       {emailDialogOpen && (
