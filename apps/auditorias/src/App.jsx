@@ -2433,14 +2433,15 @@ export default function App() {
 
           <button
             type="button"
-            onClick={() => {
+            onClick={async () => {
               // Solo cuando el usuario decide salir: se recuerda el correo para
-              // que el login del panel lo precargue.
+              // que el login del panel lo precargue, y se navega al panel.
               try {
                 const correoRecordado = auth.currentUser?.email;
                 if (correoRecordado) sessionStorage.setItem("panel-accesos:correo-recordado", correoRecordado);
               } catch { /* almacenamiento bloqueado: se omite la precarga */ }
-              signOut(auth);
+              try { await signOut(auth); } catch { /* sin sesión que cerrar */ }
+              window.location.assign("/");
             }}
             className="w-full mt-3 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-xl py-3 transition"
           >
@@ -2450,7 +2451,10 @@ export default function App() {
           <button
             type="button"
             onClick={() => {
-              validarUsuario(auth.currentUser);
+              // Con sesión se revalida; sin sesión se recarga la página por si
+              // la sesión se creó en otra pestaña.
+              if (auth.currentUser) validarUsuario(auth.currentUser);
+              else window.location.reload();
             }}
             className="w-full mt-3 bg-yellow-400 hover:bg-yellow-500 text-slate-900 font-semibold rounded-xl py-3 transition"
           >
