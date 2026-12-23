@@ -169,10 +169,25 @@ function Auditoria({ usuario, tema, setTema, esAdministrador }) {
     // Nunca se cierra la sesión automáticamente; salir de Auditorías queda a
     // decisión del usuario. La copia local solo se muestra si la falla no es de
     // autorización (por ejemplo, sin conexión).
+    const registrarDiagnostico = async (etiqueta, error) => {
+      const sesion = auth.currentUser;
+      let claims = null;
+      try { claims = (await sesion?.getIdTokenResult())?.claims || null; } catch { /* sin token */ }
+      // Solo booleanos: nunca se imprimen correos, tokens ni datos.
+      console.error(`Diagnóstico de acceso (${etiqueta}):`, {
+        codigo: error?.code || 'desconocido',
+        sesionVerificada: sesion?.emailVerified === true,
+        tokenConEmailVerificado: claims?.email_verified === true,
+        claimAdmin: claims?.admin === true,
+        correoEnMinusculas: !!sesion?.email && sesion.email === sesion.email.toLowerCase(),
+      });
+    };
+
     const rechazarCarga = (error, etiqueta, clave, aplicar) => {
       if (!activo) return;
       console.error(`Acceso rechazado al cargar ${etiqueta}:`, error?.code || 'desconocido');
       if (esErrorAutorizacion(error)) {
+        registrarDiagnostico(etiqueta, error);
         limpiarCacheLocal(usuario.email);
         setHistorialAuditorias([]);
         setAcompanamientosState([]);
