@@ -14,6 +14,10 @@ services:
         value: template_qkdmp94
       - key: VITE_EMAILJS_PUBLIC_KEY
         value: CTcGehX8rVCk1JDt6
+      # URL del servicio de correo (server/). Se completa en el dashboard con la
+      # dirección pública del servicio "correo-auditorias".
+      - key: VITE_MAIL_API_URL
+        sync: false
     routes:
       - type: rewrite
         source: /auditorias
@@ -42,3 +46,25 @@ services:
       - type: rewrite
         source: /*
         destination: /index.html
+
+  # Servicio de envío de correo por SMTP de Google Workspace (ver server/).
+  # Las credenciales SMTP se configuran en el dashboard de Render, no en el repo.
+  - type: web
+    runtime: node
+    name: correo-auditorias
+    rootDir: server
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: SMTP_HOST
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: "465"
+      - key: SMTP_SECURE
+        value: "true"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false

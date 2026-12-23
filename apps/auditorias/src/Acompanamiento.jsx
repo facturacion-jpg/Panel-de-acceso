@@ -1,6 +1,11 @@
 import React, { useState } from 'react';
-import { guardarAcompanamiento, eliminarAcompanamiento } from './db.js';
-import { enviarEmailJS, emailValido, CONTACTOS_AUDITORIA } from './email.js';
+import {
+  guardarAcompanamiento,
+  eliminarAcompanamiento,
+  guardarRevision,
+  eliminarRevision,
+} from './db.js';
+import { enviarCorreo, emailValido, CONTACTOS_AUDITORIA } from './email.js';
 
 // Campos de observación que pide el acompañamiento previo. Se conservan como texto
 // editable y se identifican con las mismas claves que se usarán en la auditoría final.
@@ -49,8 +54,86 @@ const fechaTexto = (fecha) => {
   return partes.length === 3 ? partes.reverse().join('/') : (fecha || 'Sin fecha');
 };
 
-// Arma el cuerpo HTML del correo con los datos del acompañamiento.
-const construirHtmlCorreo = (registro, mensaje) => {
+// Adjuntos permitidos para el correo y su límite de tamaño.
+const EXTENSIONES_ADJUNTO = '.pdf,.png,.jpg,.jpeg';
+const TIPOS_ADJUNTO = ['application/pdf', 'image/png', 'image/jpeg'];
+const MAX_ADJUNTO_BYTES = 10 * 1024 * 1024;
+
+// Presenta el tamaño del archivo en KB o MB.
+const tamanoLegible = (bytes) => {
+  if (!bytes) return '0 KB';
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
+
+// Cada módulo reutiliza la misma pantalla, pero conserva su propio nombre, textos,
+// colección de Firestore y acciones. Al no pasar "modo" se mantiene el comportamiento
+// original de Acompañamiento previo.
+const MODOS = {
+  acompanamiento: {
+    nombre: 'acompañamiento',
+    titulo: 'Acompañamiento previo',
+    subtitulo: 'Registra las observaciones antes de la auditoría final. Se vinculan por referencia y lote.',
+    tituloDatos: 'Datos del acompañamiento',
+    botonGuardar: 'Guardar acompañamiento',
+    botonActualizar: 'Actualizar acompañamiento',
+    msgGuardado: 'Acompañamiento guardado y sincronizado',
+    msgActualizado: 'Acompañamiento actualizado y sincronizado',
+    msgLocal: 'Acompañamiento guardado solo en este navegador; no se sincronizó con la nube.',
+    tituloHistorial: 'Historial de acompañamientos',
+    vacioTitulo: 'Aún no hay acompañamientos registrados.',
+    vacioAccion: 'Guardar acompañamiento',
+    tituloCorreo: 'Enviar acompañamiento por correo',
+    encabezadoCorreo: 'Acompañamiento previo',
+    subtituloCorreo: 'Observaciones antes de la auditoría final',
+    datosCorreo: 'Datos del acompañamiento',
+    asuntoCorreo: (objetivo) =>
+      `Acompañamiento previo · Ref ${objetivo.referencia || 'S/N'} · Lote ${objetivo.loteNum || 'S/N'}`,
+    msgEnviado: (destinos) => `Acompañamiento enviado a ${destinos.join(', ')}`,
+    toastCargado: (registro) =>
+      `Acompañamiento Ref ${registro.referencia || 'S/N'} cargado en el formulario`,
+    confirmarEliminar: (registro) =>
+      `¿Eliminar el acompañamiento de la referencia ${registro.referencia || 'S/N'} lote ${registro.loteNum || 'S/N'}?`,
+    msgEliminado: 'Acompañamiento eliminado',
+    msgErrorEliminar: 'Se eliminó en este navegador, pero no se pudo eliminar de la nube.',
+    permiteAdjuntos: false,
+    guardar: guardarAcompanamiento,
+    eliminar: eliminarAcompanamiento,
+  },
+  revision: {
+    nombre: 'revisión',
+    titulo: 'Revisión y aprobación',
+    subtitulo: 'Registra las observaciones de revisión y aprobación. Se vinculan por referencia y lote.',
+    tituloDatos: 'Datos de la revisión',
+    botonGuardar: 'Guardar revisión',
+    botonActualizar: 'Actualizar revisión',
+    msgGuardado: 'Revisión guardada y sincronizada',
+    msgActualizado: 'Revisión actualizada y sincronizada',
+    msgLocal: 'Revisión guardada solo en este navegador; no se sincronizó con la nube.',
+    tituloHistorial: 'Historial de revisiones',
+    vacioTitulo: 'Aún no hay revisiones registradas.',
+    vacioAccion: 'Guardar revisión',
+    tituloCorreo: 'Enviar revisión por correo',
+    encabezadoCorreo: 'Revisión y aprobación',
+    subtituloCorreo: 'Observaciones de revisión y aprobación',
+    datosCorreo: 'Datos de la revisión',
+    asuntoCorreo: (objetivo) =>
+      `Revisión y aprobación · Ref ${objetivo.referencia || 'S/N'} · Lote ${objetivo.loteNum || 'S/N'}`,
+    msgEnviado: (destinos) => `Revisión enviada a ${destinos.join(', ')}`,
+    toastCargado: (registro) =>
+      `Revisión Ref ${registro.referencia || 'S/N'} cargada en el formulario`,
+    confirmarEliminar: (registro) =>
+      `¿Eliminar la revisión de la referencia ${registro.referencia || 'S/N'} lote ${registro.loteNum || 'S/N'}?`,
+    msgEliminado: 'Revisión eliminada',
+    msgErrorEliminar: 'Se eliminó en este navegador, pero no se pudo eliminar de la nube.',
+    permiteAdjuntos: true,
+    guardar: guardarRevision,
+    eliminar: eliminarRevision,
+  },
+};
+
+// Arma el cuerpo HTML del correo con los datos del registro y los textos del módulo.
+const construirHtmlCorreo = (registro, mensaje, config) => {
   const filas = CAMPOS.map((campo, indice) => `
               <tr style="background:${indice % 2 === 0 ? '#ffffff' : '#f8fafc'};">
                 <td style="padding:10px 16px;font-size:12px;color:#64748b;font-weight:600;width:35%;vertical-align:top;">${escaparHtml(campo.label)}</td>
@@ -73,8 +156,8 @@ const construirHtmlCorreo = (registro, mensaje) => {
         </tr>
         <tr>
           <td style="background:#eef2ff;padding:20px 32px;text-align:center;border-bottom:3px solid #4f46e5;">
-            <p style="margin:0;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#3730a3;">Acompañamiento previo</p>
-            <p style="margin:6px 0 0;font-size:20px;font-weight:900;color:#312e81;">Observaciones antes de la auditoría final</p>
+            <p style="margin:0;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#3730a3;">${escaparHtml(config.encabezadoCorreo)}</p>
+            <p style="margin:6px 0 0;font-size:20px;font-weight:900;color:#312e81;">${escaparHtml(config.subtituloCorreo)}</p>
           </td>
         </tr>
         ${mensaje ? `
@@ -88,7 +171,7 @@ const construirHtmlCorreo = (registro, mensaje) => {
         </tr>` : ''}
         <tr>
           <td style="padding:24px 32px 0;">
-            <p style="margin:0 0 12px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#64748b;">Datos del acompañamiento</p>
+            <p style="margin:0 0 12px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#64748b;">${escaparHtml(config.datosCorreo)}</p>
             <table width="100%" cellpadding="0" cellspacing="0" style="border-radius:10px;overflow:hidden;border:1px solid #e2e8f0;">
               <tr style="background:#f8fafc;">
                 <td style="padding:10px 16px;font-size:12px;color:#64748b;font-weight:600;width:35%;">Fecha</td>
@@ -131,7 +214,10 @@ const construirHtmlCorreo = (registro, mensaje) => {
 
 // Pantalla independiente dentro de Auditorías: captura las observaciones previas
 // y mantiene un historial para que la auditoría final pueda vincularlas por ref + lote.
-export default function Acompanamiento({ usuario, registros, setRegistros, onVolver, triggerToast }) {
+// Con modo="revision" muestra la misma pantalla para Revisión y aprobación,
+// conservando registros separados de los acompañamientos.
+export default function Acompanamiento({ usuario, registros, setRegistros, onVolver, triggerToast, modo = 'acompanamiento' }) {
+  const config = MODOS[modo] || MODOS.acompanamiento;
   const [form, setForm] = useState(crearFormulario);
   const [guardando, setGuardando] = useState(false);
   const [correoDestino, setCorreoDestino] = useState('');
@@ -141,10 +227,41 @@ export default function Acompanamiento({ usuario, registros, setRegistros, onVol
   const [correoAbierto, setCorreoAbierto] = useState(false);
   const [registroCorreo, setRegistroCorreo] = useState(null);
   const [errorCorreo, setErrorCorreo] = useState('');
+  // Archivo que se enviará junto con el correo (solo en los módulos que lo permiten).
+  const [adjunto, setAdjunto] = useState(null);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setForm((prev) => ({ ...prev, [name]: value }));
+  };
+
+  // Lee el archivo elegido con FileReader y guarda una vista previa si es imagen.
+  const handleAdjunto = (e) => {
+    const archivo = e.target.files?.[0];
+    e.target.value = '';
+    if (!archivo) return;
+    // Algunos sistemas no informan el tipo MIME; en ese caso decide la extensión.
+    const extension = String(archivo.name || '').split('.').pop().toLowerCase();
+    const esImagen = archivo.type.startsWith('image/') || ['png', 'jpg', 'jpeg'].includes(extension);
+    if (!TIPOS_ADJUNTO.includes(archivo.type) && !['pdf', 'png', 'jpg', 'jpeg'].includes(extension)) {
+      triggerToast('Solo se pueden adjuntar archivos PDF, PNG o JPG');
+      return;
+    }
+    if (archivo.size > MAX_ADJUNTO_BYTES) {
+      triggerToast('El archivo supera el límite de 10 MB');
+      return;
+    }
+
+    const lector = new FileReader();
+    lector.onerror = () => triggerToast('No se pudo leer el archivo');
+    lector.onload = () => setAdjunto({
+      archivo,
+      nombre: archivo.name,
+      tipo: archivo.type,
+      tamano: archivo.size,
+      vistaPrevia: esImagen ? String(lector.result || '') : '',
+    });
+    lector.readAsDataURL(archivo);
   };
 
   const guardar = async () => {
@@ -170,17 +287,15 @@ export default function Acompanamiento({ usuario, registros, setRegistros, onVol
     setRegistros(listaBase);
 
     try {
-      const firestoreId = await guardarAcompanamiento(registro);
+      const firestoreId = await config.guardar(registro);
       const sincronizados = listaBase.map((item) =>
         item.id === registro.id ? { ...item, _firestoreId: firestoreId } : item);
       setRegistros(sincronizados);
       setForm({ ...registro, _firestoreId: firestoreId });
-      triggerToast(esEdicion
-        ? 'Acompañamiento actualizado y sincronizado'
-        : 'Acompañamiento guardado y sincronizado');
+      triggerToast(esEdicion ? config.msgActualizado : config.msgGuardado);
     } catch (error) {
-      console.error('No fue posible guardar el acompañamiento:', error);
-      triggerToast('Acompañamiento guardado solo en este navegador; no se sincronizó con la nube.');
+      console.error(`No fue posible guardar ${config.nombre}:`, error);
+      triggerToast(config.msgLocal);
     } finally {
       setGuardando(false);
     }
@@ -189,25 +304,25 @@ export default function Acompanamiento({ usuario, registros, setRegistros, onVol
   const cargarRegistro = (registro) => {
     setForm({ ...registro, _firestoreId: registro._firestoreId || '' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    triggerToast(`Acompañamiento Ref ${registro.referencia || 'S/N'} cargado en el formulario`);
+    triggerToast(config.toastCargado(registro));
   };
 
   const eliminar = async (registro) => {
-    if (!window.confirm(`¿Eliminar el acompañamiento de la referencia ${registro.referencia || 'S/N'} lote ${registro.loteNum || 'S/N'}?`)) return;
+    if (!window.confirm(config.confirmarEliminar(registro))) return;
 
     setRegistros(registros.filter((item) => item.id !== registro.id));
     if (form.id === registro.id) setForm(crearFormulario());
 
     if (registro._firestoreId) {
       try {
-        await eliminarAcompanamiento(registro._firestoreId);
+        await config.eliminar(registro._firestoreId);
       } catch (error) {
-        console.error('No fue posible eliminar el acompañamiento de Firestore:', error);
-        triggerToast('Se eliminó en este navegador, pero no se pudo eliminar de la nube.');
+        console.error(`No fue posible eliminar ${config.nombre} de Firestore:`, error);
+        triggerToast(config.msgErrorEliminar);
         return;
       }
     }
-    triggerToast('Acompañamiento eliminado');
+    triggerToast(config.msgEliminado);
   };
 
   // Abre el modal de correo con el registro del formulario o con uno del historial.
@@ -254,22 +369,24 @@ export default function Acompanamiento({ usuario, registros, setRegistros, onVol
     setErrorCorreo('');
     try {
       const datosCorreo = { ...objetivo, auditor: objetivo.auditor || usuario.email };
-      await enviarEmailJS({
+      await enviarCorreo({
         destino: destinos.join(','),
-        asunto: `Acompañamiento previo · Ref ${objetivo.referencia || 'S/N'} · Lote ${objetivo.loteNum || 'S/N'}`,
-        html: construirHtmlCorreo(datosCorreo, mensajeCorreo.trim()),
+        asunto: config.asuntoCorreo(objetivo),
+        html: construirHtmlCorreo(datosCorreo, mensajeCorreo.trim(), config),
         nombreAuditor: usuario.nombre || usuario.email,
         emailAuditor: usuario.email,
+        adjunto: config.permiteAdjuntos ? adjunto?.archivo : undefined,
       });
       setCorreoAbierto(false);
       setRegistroCorreo(null);
       setMensajeCorreo('');
       setCorreoDestino('');
       setDestinatariosSeleccionados([]);
-      triggerToast(`Acompañamiento enviado a ${destinos.join(', ')}`);
+      setAdjunto(null);
+      triggerToast(config.msgEnviado(destinos));
     } catch (error) {
-      console.error('No fue posible enviar el acompañamiento por correo:', error);
-      setErrorCorreo(`EmailJS no pudo enviar el correo. ${error.message || 'Revisa la configuración del servicio.'}`);
+      console.error(`No fue posible enviar ${config.nombre} por correo:`, error);
+      setErrorCorreo(`No se pudo enviar el correo. ${error.message || 'Revisa la configuración del servicio.'}`);
     } finally {
       setEnviandoCorreo(false);
     }
@@ -282,9 +399,9 @@ export default function Acompanamiento({ usuario, registros, setRegistros, onVol
     <main className="flex-1 max-w-6xl w-full mx-auto p-3 sm:p-6 lg:p-8 pb-28 sm:pb-8 space-y-4 sm:space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg sm:text-xl font-bold text-slate-900">Acompañamiento previo</h1>
+          <h1 className="text-lg sm:text-xl font-bold text-slate-900">{config.titulo}</h1>
           <p className="text-xs sm:text-sm text-slate-500">
-            Registra las observaciones antes de la auditoría final. Se vinculan por referencia y lote.
+            {config.subtitulo}
           </p>
         </div>
         {/* Mismo diseño que el botón de retorno de Auditorías: solo icono y tooltip. */}
@@ -306,7 +423,7 @@ export default function Acompanamiento({ usuario, registros, setRegistros, onVol
         <div className="bg-slate-50/80 px-4 sm:px-6 py-3.5 border-b border-slate-200 rounded-t-2xl flex justify-between items-center gap-2">
           <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-indigo-600"></span>
-            Datos del acompañamiento
+            {config.tituloDatos}
           </h2>
           <span className="text-xs bg-slate-200 text-slate-700 px-2.5 py-1 rounded-full font-semibold">
             Fecha elegida por la auditora
@@ -374,7 +491,7 @@ export default function Acompanamiento({ usuario, registros, setRegistros, onVol
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
             </svg>
-            {guardando ? 'Guardando...' : form._firestoreId ? 'Actualizar acompañamiento' : 'Guardar acompañamiento'}
+            {guardando ? 'Guardando...' : form._firestoreId ? config.botonActualizar : config.botonGuardar}
           </button>
           <button
             type="button"
@@ -386,6 +503,15 @@ export default function Acompanamiento({ usuario, registros, setRegistros, onVol
             </svg>
             Enviar correo
           </button>
+          {config.permiteAdjuntos && (
+            <label className="inline-flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all border border-slate-300 cursor-pointer">
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
+              </svg>
+              Adjuntar
+              <input type="file" accept={EXTENSIONES_ADJUNTO} onChange={handleAdjunto} className="hidden" />
+            </label>
+          )}
           <button
             type="button"
             onClick={() => setForm(crearFormulario())}
@@ -393,13 +519,34 @@ export default function Acompanamiento({ usuario, registros, setRegistros, onVol
           >
             Nuevo
           </button>
+          {adjunto && (
+            <div className="inline-flex items-center gap-2 bg-emerald-50 text-emerald-800 border border-emerald-200 px-3 py-1.5 rounded-xl text-xs font-semibold max-w-full">
+              {adjunto.vistaPrevia ? (
+                <img src={adjunto.vistaPrevia} alt="" className="w-8 h-8 rounded object-cover border border-emerald-200" />
+              ) : (
+                <svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                </svg>
+              )}
+              <span className="truncate max-w-[180px]" title={adjunto.nombre}>{adjunto.nombre}</span>
+              <span className="text-emerald-600 font-normal shrink-0">{tamanoLegible(adjunto.tamano)}</span>
+              <button
+                type="button"
+                onClick={() => setAdjunto(null)}
+                aria-label="Quitar adjunto"
+                className="text-emerald-700 hover:text-rose-600 font-bold cursor-pointer"
+              >
+                ×
+              </button>
+            </div>
+          )}
         </div>
       </section>
 
       <section className="bg-white text-slate-800 rounded-2xl shadow-sm border border-slate-200 overflow-visible">
         <div className="bg-slate-50/80 px-4 sm:px-6 py-3.5 border-b border-slate-200 rounded-t-2xl flex justify-between items-center gap-2">
           <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider">
-            Historial de acompañamientos
+            {config.tituloHistorial}
           </h2>
           <span className="text-xs bg-slate-200 text-slate-700 px-2.5 py-1 rounded-full font-semibold">
             {registros.length} registros
@@ -409,8 +556,8 @@ export default function Acompanamiento({ usuario, registros, setRegistros, onVol
         <div className="p-4 sm:p-6 space-y-3">
           {registros.length === 0 ? (
             <div className="text-center py-8">
-              <p className="text-sm font-semibold text-slate-600">Aún no hay acompañamientos registrados.</p>
-              <p className="text-xs text-slate-500">Diligencia el formulario y haz clic en <strong>Guardar acompañamiento</strong>.</p>
+              <p className="text-sm font-semibold text-slate-600">{config.vacioTitulo}</p>
+              <p className="text-xs text-slate-500">Diligencia el formulario y haz clic en <strong>{config.vacioAccion}</strong>.</p>
             </div>
           ) : (
             registros.map((registro) => (
@@ -463,7 +610,7 @@ export default function Acompanamiento({ usuario, registros, setRegistros, onVol
                 <svg className="w-5 h-5 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                 </svg>
-                <h3 className="font-bold text-base">Enviar acompañamiento por correo</h3>
+                <h3 className="font-bold text-base">{config.tituloCorreo}</h3>
               </div>
               <button
                 type="button"
@@ -484,6 +631,28 @@ export default function Acompanamiento({ usuario, registros, setRegistros, onVol
                 <span className="text-xs bg-slate-200 text-slate-700 px-2 py-0.5 rounded font-semibold">Ref: {correoObjetivo.referencia || 'S/N'}</span>
                 <span className="text-xs bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded font-bold">Lote: {correoObjetivo.loteNum || 'S/N'}</span>
               </div>
+
+              {adjunto && (
+                <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-3 py-2 text-xs">
+                  {adjunto.vistaPrevia ? (
+                    <img src={adjunto.vistaPrevia} alt="" className="w-8 h-8 rounded object-cover border border-emerald-200" />
+                  ) : (
+                    <svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                    </svg>
+                  )}
+                  <span className="font-semibold truncate" title={adjunto.nombre}>{adjunto.nombre}</span>
+                  <span className="text-emerald-600 shrink-0">{tamanoLegible(adjunto.tamano)} · se enviará adjunto</span>
+                  <button
+                    type="button"
+                    onClick={() => setAdjunto(null)}
+                    aria-label="Quitar adjunto"
+                    className="ml-auto text-emerald-700 hover:text-rose-600 font-bold cursor-pointer"
+                  >
+                    ×
+                  </button>
+                </div>
+              )}
 
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-slate-700 uppercase tracking-wide">Destinatario</label>

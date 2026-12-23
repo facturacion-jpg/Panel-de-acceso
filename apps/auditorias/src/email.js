@@ -1,9 +1,12 @@
-// Envío de correo con EmailJS para el módulo de Auditorías.
-// Se reutilizan el mismo servicio, plantilla y clave pública que ya usa el
-// reporte de auditoría en App.jsx, para no duplicar configuración en EmailJS.
-export const EMAILJS_SERVICE_ID = 'service_31xahnu';
-export const EMAILJS_TEMPLATE_ID = 'template_nlyhaax';
-export const EMAILJS_PUBLIC_KEY = 'ap1JwPqq4y6vCvg6I';
+// Envío de correo del módulo de Auditorías a través del servicio propio
+// (server/) que usa SMTP de Google Workspace. El navegador no puede hablar
+// SMTP directamente, así que se manda el contenido armado por HTTP.
+import { auth } from './firebase.js';
+
+// URL del servicio de correo. En desarrollo apunta al servidor local; en
+// producción se define con VITE_MAIL_API_URL al compilar el aplicativo.
+const MAIL_API_URL = import.meta.env.VITE_MAIL_API_URL
+  || (import.meta.env.DEV ? 'http://127.0.0.1:8787' : '');
 
 export const CONTACTOS_AUDITORIA = [
   { nombre: 'Yaqueline Cano', cargo: 'Analista de Calidad', email: 'analista.calidad@crearte-sas.com' },
@@ -16,29 +19,57 @@ export const CONTACTOS_AUDITORIA = [
 export const emailValido = (valor) =>
   /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(valor || '').trim());
 
-// Envía a EmailJS el destinatario, el asunto, el contenido HTML y los datos del auditor.
-// EmailJS responde 200 cuando acepta la solicitud; si no, devolvemos el detalle del error.
-export const enviarEmailJS = async ({ destino, asunto, html, nombreAuditor, emailAuditor }) => {
-  const respuesta = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+// Convierte el archivo a base64 (sin el encabezado data:...) para enviarlo por JSON.
+const archivoABase64 = (archivo) =>
+  new Promise((resolve, reject) => {
+    const lector = new FileReader();
+    lector.onerror = reject;
+    lector.onload = () => {
+      const resultado = String(lector.result || '');
+      resolve(resultado.includes(',') ? resultado.split(',')[1] : resultado);
+    };
+    lector.readAsDataURL(archivo);
+  });
+
+// Envía el correo al servicio propio con la sesión de Firebase como autorización.
+export const enviarCorreo = async ({ destino, asunto, html, nombreAuditor, emailAuditor, adjunto }) => {
+  if (!MAIL_API_URL) {
+    throw new Error('Falta configurar VITE_MAIL_API_URL con la dirección del servicio de correo.');
+  }
+
+  const usuario = auth.currentUser;
+  if (!usuario) {
+    throw new Error('No hay una sesión activa para enviar el correo.');
+  }
+  const token = await usuario.getIdToken();
+
+  const adjuntos = adjunto
+    ? [{
+        nombre: adjunto.name,
+        tipo: adjunto.type || 'application/octet-stream',
+        contenido: await archivoABase64(adjunto),
+      }]
+    : [];
+
+  const respuesta = await fetch(`${MAIL_API_URL}/enviar`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
     body: JSON.stringify({
-      service_id: EMAILJS_SERVICE_ID,
-      template_id: EMAILJS_TEMPLATE_ID,
-      user_id: EMAILJS_PUBLIC_KEY,
-      template_params: {
-        to_email: destino,
-        subject: asunto,
-        message: html,
-        from_name: nombreAuditor,
-        reply_to: emailAuditor,
-      },
+      to: destino,
+      subject: asunto,
+      html,
+      replyTo: emailAuditor,
+      fromName: nombreAuditor,
+      attachments: adjuntos,
     }),
   });
 
   if (!respuesta.ok) {
     const detalle = await respuesta.text();
-    throw new Error(detalle || `EmailJS respondió con estado ${respuesta.status}`);
+    throw new Error(detalle || `El servicio de correo respondió con estado ${respuesta.status}`);
   }
 
   return respuesta;

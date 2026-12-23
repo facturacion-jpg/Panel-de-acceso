@@ -1,0 +1,17 @@
+{
+  "name": "correo-auditorias",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Servicio de envío de correo por SMTP de Google Workspace para Auditorías.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node index.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "nodemailer": "^6.9.16"
+  }
+}

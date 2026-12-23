@@ -19,7 +19,8 @@ service cloud.firestore {
     function canSeeSharedHistory() {
       return signedIn() && (
         request.auth.token.email == 'grupocontable2130@gmail.com'
-        || (request.auth.token.email == 'analista.calidad@crearte-sas.com'
+        || ((request.auth.token.email == 'analista.calidad@crearte-sas.com'
+          || request.auth.token.email == 'analista@crearte-sas.com')
           && hasAppAccess('crearte'))
       );
     }
@@ -78,6 +79,21 @@ service cloud.firestore {
 
     // Acompañamientos previos: observaciones capturadas antes de la auditoría final.
     match /acompanamientos/{acompanamientoId} {
+      allow read: if canSeeSharedHistory()
+        || (hasAppAccess('crearte') && resource.data.auditor == request.auth.token.email);
+      allow create: if (isAccessAdmin() || hasAppAccess('crearte'))
+        && request.resource.data.auditor == request.auth.token.email;
+      allow update: if canSeeSharedHistory()
+        || (hasAppAccess('crearte')
+          && resource.data.auditor == request.auth.token.email
+          && request.resource.data.auditor == request.auth.token.email);
+      allow delete: if canSeeSharedHistory()
+        || (hasAppAccess('crearte') && resource.data.auditor == request.auth.token.email);
+    }
+
+    // Revisiones y aprobaciones: segunda etapa de observaciones con la misma
+    // visibilidad por auditor que los acompañamientos.
+    match /revisiones_aprobacion/{revisionId} {
       allow read: if canSeeSharedHistory()
         || (hasAppAccess('crearte') && resource.data.auditor == request.auth.token.email);
       allow create: if (isAccessAdmin() || hasAppAccess('crearte'))

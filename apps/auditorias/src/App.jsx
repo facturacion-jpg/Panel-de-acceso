@@ -1,7 +1,7 @@
-import React, { useState, useMemo, useEffect } from 'react';
+ import React, { useState, useMemo, useEffect } from 'react';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
-import { guardarEnFirestore, cargarDeFirestore, eliminarDeFirestore, esAdmin, cargarAcompanamientos } from './db.js';
+import { guardarEnFirestore, cargarDeFirestore, eliminarDeFirestore, esAdmin, cargarAcompanamientos, cargarRevisiones } from './db.js';
 import { ADMIN_EMAIL, auth, db } from './firebase.js';
 import Acompanamiento from './Acompanamiento.jsx';
 import { CONTACTOS_AUDITORIA } from './email.js';
@@ -77,6 +77,7 @@ const normAql = (val) => {
 
 const STORAGE_KEY = (email) => `auditorias_textil_local_db:${String(email || '').trim().toLowerCase()}`;
 const STORAGE_KEY_ACOMPANAMIENTOS = (email) => `auditorias_acompanamientos_local_db:${String(email || '').trim().toLowerCase()}`;
+const STORAGE_KEY_REVISIONES = (email) => `auditorias_revisiones_local_db:${String(email || '').trim().toLowerCase()}`;
 
 // Claves de las observaciones del acompañamiento previo; se reutilizan al traerlas a la auditoría final.
 const CAMPOS_ACOMPANAMIENTO = [
@@ -98,6 +99,9 @@ function Auditoria({ usuario, tema, setTema }) {
   // Acompañamientos previos y vista activa dentro del módulo de Auditorías.
   const [acompanamientos, setAcompanamientosState] = useState([]);
   const claveAcompanamientosLocal = STORAGE_KEY_ACOMPANAMIENTOS(usuario.email);
+  // Revisiones y aprobaciones: misma dinámica que el acompañamiento, con datos aparte.
+  const [revisiones, setRevisionesState] = useState([]);
+  const claveRevisionesLocal = STORAGE_KEY_REVISIONES(usuario.email);
   const [vista, setVista] = useState('auditoria');
   const [verificacionAcompanamiento, setVerificacionAcompanamiento] = useState({});
   // Mantiene el registro elegido para consultar separado de los datos editables del formulario.
@@ -152,6 +156,12 @@ function Auditoria({ usuario, tema, setTema }) {
     try { localStorage.setItem(claveAcompanamientosLocal, JSON.stringify(lista)); } catch (_) {}
   };
 
+  // Igual que los acompañamientos, las revisiones se respaldan en este navegador.
+  const setRevisiones = (lista) => {
+    setRevisionesState(lista);
+    try { localStorage.setItem(claveRevisionesLocal, JSON.stringify(lista)); } catch (_) {}
+  };
+
   useEffect(() => {
     // Muestra primero la copia local para que el historial aparezca sin esperar a la red.
     try {
@@ -177,7 +187,26 @@ function Auditoria({ usuario, tema, setTema }) {
     }).catch(error => {
       console.error('No fue posible sincronizar los acompañamientos con Firestore:', error);
     });
+
+    // Las revisiones usan su propia colección y clave local; no tocan los acompañamientos.
+    try {
+      const guardadas = localStorage.getItem(claveRevisionesLocal);
+      if (guardadas) setRevisionesState(JSON.parse(guardadas));
+    } catch (e) { console.error(e); }
+    cargarRevisiones(usuario.email).then(lista => {
+      setRevisiones(lista);
+    }).catch(error => {
+      console.error('No fue posible sincronizar las revisiones con Firestore:', error);
+    });
   }, []);
+
+  // Cambia de pantalla cerrando los paneles flotantes que quedarían encima.
+  const abrirVista = (nuevaVista) => {
+    setIsDrawerOpen(false);
+    setIsHistorialOpen(false);
+    setIsEmailModalOpen(false);
+    setVista(nuevaVista);
+  };
 
   // Restablece lote y hallazgos sin modificar el historial de auditorías guardadas.
   const limpiarFormulario = () => {
@@ -907,7 +936,9 @@ function Auditoria({ usuario, tema, setTema }) {
           <p className="hidden sm:block text-[11px] text-slate-500 font-medium truncate">
             {vista === 'acompanamiento'
               ? 'Acompañamiento previo · Observaciones antes de la auditoría final'
-              : 'Auditoría Final Confección · Muestreo AQL'}
+              : vista === 'revision'
+                ? 'Revisión y aprobación · Observaciones para aprobar el lote'
+                :}
           </p>
         </div>
 
@@ -918,16 +949,20 @@ function Auditoria({ usuario, tema, setTema }) {
               <>
                 <button
                   type="button"
-                  onClick={() => {
-                    setIsDrawerOpen(false);
-                    setIsHistorialOpen(false);
-                    setIsEmailModalOpen(false);
-                    setVista('acompanamiento');
-                  }}
+                  onClick={() => abrirVista('acompanamiento')}
                   className="flex items-center gap-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer shadow-sm"
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
                   <span>Acompañamiento</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => abrirVista('revision')}
+                  className="flex items-center gap-2 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer shadow-sm"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4"/><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                  <span>Revisión y aprobación</span>
                 </button>
 
                 <button
@@ -991,12 +1026,14 @@ function Auditoria({ usuario, tema, setTema }) {
         </div>
       </header>
 
-      {/* Las dos pantallas del módulo comparten encabezado, tema y sesión. */}
-      {vista === 'acompanamiento' ? (
+      {/* Las pantallas del módulo (auditoría, acompañamiento y revisión) comparten encabezado, tema y sesión. */}
+      {vista === 'acompanamiento' || vista === 'revision' ? (
         <Acompanamiento
+          key={vista}
+          modo={vista}
           usuario={usuario}
-          registros={acompanamientos}
-          setRegistros={setAcompanamientos}
+          registros={vista === 'revision' ? revisiones : acompanamientos}
+          setRegistros={vista === 'revision' ? setRevisiones : setAcompanamientos}
           onVolver={() => setVista('auditoria')}
           triggerToast={triggerToast}
         />
@@ -1362,21 +1399,24 @@ function Auditoria({ usuario, tema, setTema }) {
           En Acompañamiento no se muestra: el único retorno es el botón superior del header. */}
       {vista === 'auditoria' && (
         <nav
-          className="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 grid grid-cols-4 shadow-[0_-4px_12px_rgba(15,23,42,0.06)]"
+          className="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 grid grid-cols-5 shadow-[0_-4px_12px_rgba(15,23,42,0.06)]"
           style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
         >
           <button
             type="button"
-            onClick={() => {
-              setIsDrawerOpen(false);
-              setIsHistorialOpen(false);
-              setIsEmailModalOpen(false);
-              setVista('acompanamiento');
-            }}
+            onClick={() => abrirVista('acompanamiento')}
             className="flex flex-col items-center gap-1 py-2.5 text-indigo-700 cursor-pointer"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
             <span className="text-[11px] font-semibold">Acompañamiento</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => abrirVista('revision')}
+            className="flex flex-col items-center gap-1 py-2.5 text-sky-700 cursor-pointer"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4"/><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span className="text-[11px] font-semibold leading-tight text-center">Revisión y aprobación</span>
           </button>
           <button type="button" onClick={() => setIsHistorialOpen(true)} className="flex flex-col items-center gap-1 py-2.5 text-slate-600 cursor-pointer">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 7v10c0 2 1.5 3 3.5 3h9c2 0 3.5-1 3.5-3V7c0-2-1.5-3-3.5-3h-9C5.5 4 4 5 4 7zm0 5h16M9 4v16"/></svg>
