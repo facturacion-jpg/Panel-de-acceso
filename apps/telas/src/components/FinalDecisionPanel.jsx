@@ -1,4 +1,4 @@
-import { Scale, FlaskConical, ClipboardList } from "lucide-react";
+import { Scale, ClipboardList } from "lucide-react";
 import { statusClass } from "../utils/finalDecision.js";
 import "../styles/final-decision.css";
 
@@ -6,25 +6,17 @@ const MAX_LISTED = 8;
 
 const hint = {
   rejected: "Hay resultados que no cumplen el estándar. Revisa el detalle y define devolución o reclamo.",
-  "missing-standard": "Falta ingresar estándares en el módulo 01 para poder decidir.",
-  pending: "Todavía faltan resultados por registrar en las pruebas o en la planilla.",
-  released: "Todas las pruebas y los rollos revisados cumplen el estándar."
+  "missing-standard": "Falta ingresar estándares en la planilla 4 puntos para poder decidir.",
+  pending: "Todavía faltan resultados por registrar en la planilla.",
+  released: "Todos los rollos revisados cumplen el estándar."
 };
 
 const Status = ({ value, label }) => (
   <span className={`fd-status ${statusClass(value)}`}>{label ? `${label}: ${value}` : value}</span>
 );
 
-const limitText = (min, max) => {
-  if (min !== null && max !== null) return `${min} a ${max}`;
-  if (min !== null) return `mín ${min}`;
-  if (max !== null) return `máx ${max}`;
-  return "—";
-};
-
 export default function FinalDecisionPanel({ decision }) {
-  const { code, verdict, evidence, rows, failingTests, failingRolls, hasData } = decision;
-  const shownTests = failingTests.slice(0, MAX_LISTED);
+  const { code, verdict, evidence, rows, failingRolls, hasData } = decision;
   const shownRolls = failingRolls.slice(0, MAX_LISTED);
 
   return (
@@ -32,7 +24,7 @@ export default function FinalDecisionPanel({ decision }) {
       <div className="panel-heading">
         <div>
           <h3 id="final-decision-title">Decisión final de la tela</h3>
-          <p>Se calcula con “Pruebas de tela” y “Planilla 4 puntos”. Si alguna rechaza, la tela no se libera a corte.</p>
+          <p>Se calcula con la “Planilla 4 puntos”. Si algún rollo rechaza, la tela no se libera a corte.</p>
         </div>
         <Scale size={19} />
       </div>
@@ -95,28 +87,6 @@ export default function FinalDecisionPanel({ decision }) {
       </div>
 
       <div className="fd-grid">
-        <div className="fd-block">
-          <h4><FlaskConical size={15} /> Pruebas que rechazan</h4>
-          {shownTests.length === 0 ? (
-            <p className="fd-empty">{hasData ? "Ninguna prueba rechaza." : "Sin pruebas registradas."}</p>
-          ) : (
-            <ul className="fd-list">
-              {shownTests.map((item) => (
-                <li key={`${item.condition}-${item.parameter}`}>
-                  <div>
-                    <strong>{item.parameter}</strong>
-                    <small>{item.condition}</small>
-                  </div>
-                  <span>Peor valor <b>{item.worst}</b> {item.unit} · límite {limitText(item.min, item.max)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {failingTests.length > MAX_LISTED && (
-            <p className="fd-more">+{failingTests.length - MAX_LISTED} más en “Pruebas de tela”</p>
-          )}
-        </div>
-
         <div className="fd-block">
           <h4><ClipboardList size={15} /> Rollos que rechazan</h4>
           {shownRolls.length === 0 ? (

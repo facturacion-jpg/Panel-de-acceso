@@ -54,21 +54,10 @@ export function calculate(row, planilla) {
   };
 }
 
-// Estándares vigentes: los del módulo 01 mandan sobre los guardados en la planilla.
-export const getEffectivePlanilla = (value = {}, standards = {}) => ({
-  ...value,
-  maxPointsPerRoll: standards.maxPointsPerRoll ?? value.maxPointsPerRoll,
-  maxLotAverage: standards.maxLotAverage ?? value.maxLotAverage,
-  maxPercentOverLimit: standards.maxPercentOverLimit ?? value.maxPercentOverLimit,
-  nominalWeight: standards.nominalWeight ?? value.nominalWeight,
-  weightTolerance: standards.weightTolerance ?? value.weightTolerance,
-  minUsableWidth: standards.minUsableWidth ?? value.minUsableWidth,
-  maxWeightDifference: standards.maxWeightDifference ?? value.maxWeightDifference
-});
-
 // Resumen del lote: promedio, % sobre el límite y resultado general (K3:K7 del Excel).
-export function summarizePlanilla(value, standards) {
-  const effectiveValue = getEffectivePlanilla(value, standards);
+// Los estándares se guardan en la propia planilla.
+export function summarizePlanilla(value) {
+  const effectiveValue = value || {};
   const results = (value?.rows ?? []).map((row) => calculate(row, effectiveValue));
   const complete = results.filter((result) => result.pointsPer100 !== null);
   const overLimit = results.filter((result) => result.result4 === "RECHAZA").length;

@@ -143,8 +143,7 @@ export default function InspectionForm({
   updateInfo,
   editing = false,
   supplierOptions = [],
-  fabricOptions = [],
-  masterReference = null
+  fabricOptions = []
 }) {
   return (
     <section className="panel inspection-form">
@@ -206,17 +205,8 @@ export default function InspectionForm({
 
       </div>
 
-      {masterReference && (
-        <div className="master-details" role="status">
-          <strong>Ficha cargada automáticamente</strong>
-          <span>Gramaje: {masterReference.nominalWeight ?? "sin dato"} g/m² · Tolerancia: ±{masterReference.weightTolerance ?? "sin dato"}%</span>
-          <span>Ancho total: {masterReference.totalWidth ?? "sin dato"} m · Ancho mínimo calculado: {masterReference.minUsableWidth ?? "sin dato"} cm</span>
-          <span>Rendimiento: {masterReference.yieldValue ?? "sin dato"} · Composición: {masterReference.composition || "sin dato"}</span>
-        </div>
-      )}
-
       <div className="form-footnote">
-        La fecha se completa automáticamente. Selecciona la tela y el proveedor para cargar la ficha; puedes completar otros datos manualmente.
+        La fecha se completa automáticamente. Puedes elegir la tela y el proveedor de las sugerencias o escribirlos manualmente.
       </div>
 
     </section>

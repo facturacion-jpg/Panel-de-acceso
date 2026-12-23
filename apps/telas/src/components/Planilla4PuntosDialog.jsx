@@ -35,12 +35,23 @@ export const restorePlanilla = (saved) => {
   };
 };
 
-export default function Planilla4PuntosDialog({ value, standards = {}, info = {}, onChange, onClose, onReset }) {
-  // Los estándares se leen del módulo 01; no se vuelven a digitar aquí.
+// Campos de estándar que se definen en la propia planilla (antes vivían en el
+// módulo "Prueba de rollo de las telas", ya retirado).
+const CAMPOS_ESTANDAR = [
+  ["maxPointsPerRoll", "Límite por rollo (puntos/100 yd²)"],
+  ["maxLotAverage", "Promedio máximo del lote"],
+  ["maxPercentOverLimit", "Máximo % de rollos sobre el límite"],
+  ["nominalWeight", "Gramaje nominal (g/m²)"],
+  ["weightTolerance", "Tolerancia de gramaje (± %)"],
+  ["minUsableWidth", "Ancho útil mínimo (cm)"],
+  ["maxWeightDifference", "Diferencia máxima de peso (± %)"]
+];
+
+export default function Planilla4PuntosDialog({ value, info = {}, onChange, onClose, onReset }) {
   // El cálculo vive en utils/planilla4Puntos.js para que la decisión final use los mismos resultados.
   const {
-    effectiveValue, results, complete, overLimit, average, percentOver, overall
-  } = useMemo(() => summarizePlanilla(value, standards), [value, standards]);
+    results, complete, overLimit, average, percentOver, overall
+  } = useMemo(() => summarizePlanilla(value), [value]);
 
   const updateField = (key, fieldValue) => onChange({ ...value, [key]: fieldValue });
   const updateRow = (index, key, fieldValue) => {
@@ -66,17 +77,20 @@ export default function Planilla4PuntosDialog({ value, standards = {}, info = {}
 
         <div className="p4-summary-grid">
           <div className="p4-readonly-standard"><small>Tela</small><strong>{info.fabric || "—"}</strong></div>
-          <div className="p4-readonly-standard"><small>Lote / remisión</small><strong>{standards.fabricLot || info.remision || "—"}</strong></div>
-          <div className="p4-standard-note"><strong>Estándares vinculados</strong><span>Estos valores se toman automáticamente de “Prueba de rollo de las telas”. Para modificarlos, abre el módulo 01.</span></div>
-          {[
-            ["Límite por rollo (puntos/100 yd²)", effectiveValue.maxPointsPerRoll],
-            ["Promedio máximo del lote", effectiveValue.maxLotAverage],
-            ["Máximo % de rollos sobre el límite", effectiveValue.maxPercentOverLimit],
-            ["Gramaje nominal (g/m²)", effectiveValue.nominalWeight],
-            ["Tolerancia de gramaje (± %)", effectiveValue.weightTolerance],
-            ["Ancho útil mínimo (cm)", effectiveValue.minUsableWidth],
-            ["Diferencia máxima de peso (± %)", effectiveValue.maxWeightDifference]
-          ].map(([label, standard]) => <div className="p4-readonly-standard" key={label}><small>{label}</small><strong>{standard === "" || standard === null || standard === undefined ? "Sin estándar" : standard}</strong></div>)}
+          <div className="p4-readonly-standard"><small>Lote / remisión</small><strong>{info.remision || "—"}</strong></div>
+          <div className="p4-standard-note"><strong>Estándares del lote</strong><span>Define aquí los límites; se usan para calcular el resultado de cada rollo. Si falta alguno, se indica SIN ESTÁNDAR.</span></div>
+          {CAMPOS_ESTANDAR.map(([key, label]) => (
+            <label className="p4-readonly-standard" key={key}>
+              <small>{label}</small>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                value={value[key] ?? ""}
+                onChange={(event) => updateField(key, event.target.value)}
+              />
+            </label>
+          ))}
           <div className="p4-metric"><small>Rollos revisados</small><strong>{complete.length}</strong></div>
           <div className="p4-metric"><small>Promedio puntos/100 yd²</small><strong>{average ?? "—"}</strong></div>
           <div className="p4-metric"><small>Rollos sobre el límite</small><strong>{overLimit}</strong></div>
@@ -119,7 +133,7 @@ export default function Planilla4PuntosDialog({ value, standards = {}, info = {}
             </table>
           </div>
         </details>
-        <p className="p4-footnote">El gramaje se calcula con peso real, metros y ancho útil. La evaluación utiliza los estándares del módulo 01; si falta alguno, se indica SIN ESTÁNDAR.</p>
+        <p className="p4-footnote">El gramaje se calcula con peso real, metros y ancho útil. La evaluación utiliza los estándares definidos arriba; si falta alguno, se indica SIN ESTÁNDAR.</p>
       </section>
     </div>
   );

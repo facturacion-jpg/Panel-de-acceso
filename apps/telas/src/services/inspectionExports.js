@@ -1,6 +1,5 @@
 import { jsPDF } from "jspdf";
 import { SHORT_VERDICTS, VERDICTS, buildFinalDecision } from "../utils/finalDecision.js";
-import { evaluateAllFabricRows } from "../utils/fabricTests.js";
 import { summarizePlanilla } from "../utils/planilla4Puntos.js";
 
 const safeBaseName = (value) => String(value || "inspeccion-telas")
@@ -51,8 +50,7 @@ export function downloadInspectionExcel(record) {
     ["Decisión del lote", lot.decision],
     ...(record.finalDecision ? [["Decisión final de la tela", VERDICTS[record.finalDecision.code] ?? record.finalDecision.verdict]] : [])
   ];
-  const testRows = evaluateAllFabricRows(record.fabricTest || {}).filter(({ state }) => state.applies !== "NO").map(({ row, state, limits, evaluation }) => [row.condition, row.parameter, state.test1, state.test2, state.test3, limits.min ?? "", limits.max ?? "", evaluation.worst, evaluation.result]);
-  const planillaSummary = summarizePlanilla(record.planilla4Puntos || {}, record.fabricTest || {});
+  const planillaSummary = summarizePlanilla(record.planilla4Puntos || {});
   const planillaRows = (record.planilla4Puntos?.rows || []).map((row, index) => ({ row, result: planillaSummary.results[index] })).filter(({ row }) => [row.meters, row.width, row.d1, row.d2, row.d3, row.d4, row.packageWeight, row.realWeight, row.notes].some((value) => value !== "" && value !== undefined)).map(({ row, result }) => [row.roll, row.meters, row.width, row.d1, row.d2, row.d3, row.d4, result.totalPoints, result.pointsPer100, result.result4, row.packageWeight, row.realWeight, result.weightDifference, result.gramaje, result.weightStatus, row.notes]);
   const simpleTable = (headers, data) => `<table><thead><tr>${headers.map((value) => `<th>${escapeHtml(value)}</th>`).join("")}</tr></thead><tbody>${data.map((row) => `<tr>${row.map((value) => `<td>${escapeHtml(value)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
   const rows = rolls.map((roll) => `<tr>${[
@@ -66,9 +64,8 @@ export function downloadInspectionExcel(record) {
   </style></head><body><h1>CREARTE BY CONFECCIONARTE</h1><p>Reporte de inspección de telas</p>
   <h2>Resumen</h2><table><thead><tr><th>Dato</th><th>Resultado</th></tr></thead><tbody>${summary.map(([key, value]) => `<tr><th>${escapeHtml(key)}</th><td>${escapeHtml(value ?? "")}</td></tr>`).join("")}</tbody></table>
   <h2>Detalle de rollos</h2><table><thead><tr>${["Rollo", "Color", "Largo (m)", "Ancho útil (cm)", "D1", "D2", "D3", "D4", "Puntos", "Puntos / 100 yd²", "Decisión", "Notas"].map((h) => `<th>${escapeHtml(h)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>
-  <h2>Pruebas de tela (módulo 02)</h2>${simpleTable(["Condición", "Parámetro", "Medición 1", "Medición 2", "Medición 3", "Mínimo", "Máximo", "Peor resultado", "Estado"], testRows)}
-  <h2>Planilla 4 puntos (módulo 03)</h2><p>Resultado del lote: ${escapeHtml(planillaSummary.overall)} · Promedio: ${escapeHtml(planillaSummary.average ?? "—")} · Rollos sobre límite: ${escapeHtml(planillaSummary.overLimit)}</p>${simpleTable(["Rollo", "Metros", "Ancho útil", "D1", "D2", "D3", "D4", "Puntos", "Puntos/100 yd²", "4 puntos", "Peso empaque", "Peso real", "Dif. peso %", "Gramaje", "Estado peso", "Observaciones"], planillaRows)}
-  <h2>Evidencia de decisión final</h2>${simpleTable(["Criterio", "Resultado", "Referencia", "Estado", "Origen"], (buildFinalDecision(record.fabricTest || {}, record.planilla4Puntos || {}).evidence || []).map((item) => [item.label, item.value, item.reference, item.status, item.source]))}
+  <h2>Planilla 4 puntos</h2><p>Resultado del lote: ${escapeHtml(planillaSummary.overall)} · Promedio: ${escapeHtml(planillaSummary.average ?? "—")} · Rollos sobre límite: ${escapeHtml(planillaSummary.overLimit)}</p>${simpleTable(["Rollo", "Metros", "Ancho útil", "D1", "D2", "D3", "D4", "Puntos", "Puntos/100 yd²", "4 puntos", "Peso empaque", "Peso real", "Dif. peso %", "Gramaje", "Estado peso", "Observaciones"], planillaRows)}
+  <h2>Evidencia de decisión final</h2>${simpleTable(["Criterio", "Resultado", "Referencia", "Estado", "Origen"], (buildFinalDecision(record.planilla4Puntos || {}).evidence || []).map((item) => [item.label, item.value, item.reference, item.status, item.source]))}
   </body></html>`;
   saveBlob(new Blob(["\ufeff", html], { type: "application/vnd.ms-excel;charset=utf-8" }), createFileName(record, "xls"));
 }
@@ -189,12 +186,10 @@ export function downloadInspectionPdf(record) {
       sectionY += height;
     });
   };
-  const testRows = evaluateAllFabricRows(record.fabricTest || {}).filter(({ state }) => state.applies !== "NO").map(({ row, state, limits, evaluation }) => [row.condition, row.parameter, `Mediciones: ${state.test1 || "—"}/${state.test2 || "—"}/${state.test3 || "—"}`, `Rango: ${limits.min || "—"} a ${limits.max || "—"}`, `Peor: ${evaluation.worst}`, evaluation.result]);
-  const planilla = summarizePlanilla(record.planilla4Puntos || {}, record.fabricTest || {});
+  const planilla = summarizePlanilla(record.planilla4Puntos || {});
   const planillaRows = (record.planilla4Puntos?.rows || []).map((row, index) => ({ row, result: planilla.results[index] })).filter(({ row }) => [row.meters, row.width, row.d1, row.d2, row.d3, row.d4, row.packageWeight, row.realWeight, row.notes].some((value) => value !== "" && value !== undefined)).map(({ row, result }) => [`Rollo ${row.roll}`, `${row.meters} m x ${row.width} cm`, `D1-D4: ${row.d1}/${row.d2}/${row.d3}/${row.d4}`, `Puntos: ${result.totalPoints ?? "—"}`, `Puntos/100 yd²: ${result.pointsPer100 ?? "—"}`, result.result4, `Peso: ${result.weightDifference ?? "—"}%`, `Gramaje: ${result.gramaje ?? "—"}`, result.weightStatus]);
-  const evidenceRows = (buildFinalDecision(record.fabricTest || {}, record.planilla4Puntos || {}).evidence || []).map((item) => [item.label, item.value, item.reference, item.status, item.source]);
-  addReportSection("Pruebas de tela · Módulo 02", testRows.length ? testRows : [["Sin resultados registrados"]]);
-  addReportSection(`Planilla 4 puntos · Módulo 03 · ${planilla.overall} · promedio ${planilla.average ?? "—"}`, planillaRows.length ? planillaRows : [["Sin rollos registrados"]]);
+  const evidenceRows = (buildFinalDecision(record.planilla4Puntos || {}).evidence || []).map((item) => [item.label, item.value, item.reference, item.status, item.source]);
+  addReportSection(`Planilla 4 puntos · ${planilla.overall} · promedio ${planilla.average ?? "—"}`, planillaRows.length ? planillaRows : [["Sin rollos registrados"]]);
   addReportSection("Evidencia de decisión final", evidenceRows.length ? evidenceRows : [[record.finalDecision?.verdict || "Pendiente"]]);
   pdf.save(createFileName(record, "pdf"));
 }

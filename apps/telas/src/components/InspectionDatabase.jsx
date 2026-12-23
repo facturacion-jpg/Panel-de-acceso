@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { evaluateAllFabricRows } from "../utils/fabricTests.js";
 import { summarizePlanilla } from "../utils/planilla4Puntos.js";
 import { buildFinalDecision } from "../utils/finalDecision.js";
 import {
@@ -91,20 +90,15 @@ export default function InspectionDatabase({
             </div>
 
             <details className="database-module-detail">
-              <summary>Ver estándares y resultados de módulos 01–03</summary>
-              <p><b>Estándares:</b> Gramaje {selected.fabricTest?.nominalWeight || "—"} g/m² (±{selected.fabricTest?.weightTolerance || "—"}%), ancho útil mínimo {selected.fabricTest?.minUsableWidth || "—"} cm, máximo por rollo {selected.fabricTest?.maxPointsPerRoll || "—"} puntos/100 yd², promedio máximo {selected.fabricTest?.maxLotAverage || "—"}, máximo sobre límite {selected.fabricTest?.maxPercentOverLimit || "—"}%.</p>
-              <h4>Pruebas de tela</h4>
-              <div className="database-detail-table"><table><thead><tr><th>Condición</th><th>Parámetro</th><th>Mediciones</th><th>Resultado</th></tr></thead><tbody>
-                {evaluateAllFabricRows(selected.fabricTest || {}).filter(({ state }) => state.applies !== "NO").map(({ row, state, evaluation }) => <tr key={row.id}><td>{row.condition}</td><td>{row.parameter}</td><td>{[state.test1, state.test2, state.test3].filter((value) => value !== "").join(" / ") || "—"}</td><td>{evaluation.result}</td></tr>)}
-              </tbody></table></div>
+              <summary>Ver resultados de la planilla 4 puntos</summary>
               <h4>Planilla 4 puntos</h4>
               {(() => {
-                const planilla = summarizePlanilla(selected.planilla4Puntos || {}, selected.fabricTest || {});
+                const planilla = summarizePlanilla(selected.planilla4Puntos || {});
                 const rows = selected.planilla4Puntos?.rows || [];
                 const filled = rows.map((row, index) => ({ row, result: planilla.results[index] })).filter(({ row }) => [row.meters, row.width, row.d1, row.d2, row.d3, row.d4, row.packageWeight, row.realWeight, row.notes].some((value) => value !== "" && value !== undefined));
                 return <><p><b>Resultado del lote:</b> {planilla.overall} · Promedio: {planilla.average ?? "—"} puntos/100 yd² · Sobre el límite: {planilla.percentOver === null ? "—" : `${planilla.percentOver}%`}</p><div className="database-detail-table"><table><thead><tr><th>Rollo</th><th>Metros</th><th>Ancho útil</th><th>Puntos</th><th>Puntos/100 yd²</th><th>4 puntos</th><th>Dif. peso</th><th>Gramaje</th><th>Estado peso</th></tr></thead><tbody>{filled.map(({ row, result }) => <tr key={row.id}><td>{row.roll}</td><td>{row.meters}</td><td>{row.width}</td><td>{result.totalPoints ?? "—"}</td><td>{result.pointsPer100 ?? "—"}</td><td>{result.result4}</td><td>{result.weightDifference ?? "—"}</td><td>{result.gramaje ?? "—"}</td><td>{result.weightStatus}</td></tr>)}</tbody></table></div></>;
               })()}
-              <p><b>Decisión final:</b> {buildFinalDecision(selected.fabricTest || {}, selected.planilla4Puntos || {}).verdict}</p>
+              <p><b>Decisión final:</b> {buildFinalDecision(selected.planilla4Puntos || {}).verdict}</p>
             </details>
             <div className="database-record-actions" aria-label="Descargar inspección">
               <button type="button" onClick={() => onDownloadPdf(selected)}>

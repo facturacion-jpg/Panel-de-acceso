@@ -1,27 +1,16 @@
 // Decisión final de la tela.
-// Replica la hoja DECISION_TELA del Excel: toma los resultados de
-// "Pruebas de tela" (PRUEBAS_TELA) y de la "Planilla 4 puntos" (PLANILLA_4PUNTOS)
-// y decide si la tela se libera a corte.
+// Replica la hoja DECISION_TELA del Excel usando la "Planilla 4 puntos"
+// (PLANILLA_4PUNTOS) y decide si la tela se libera a corte.
 
-import { evaluateAllFabricRows } from "./fabricTests.js";
 import { summarizePlanilla } from "./planilla4Puntos.js";
 
 export const ACTIONS = {
   RECHAZA: "Revisar causa y definir devolución o reclamo al proveedor.",
-  "SIN ESTÁNDAR": "El auxiliar debe ingresar el estándar en el módulo 01.",
+  "SIN ESTÁNDAR": "El auxiliar debe ingresar el estándar en la planilla 4 puntos.",
   "SIN DATO": "Faltan resultados por registrar."
 };
 
 const actionFor = (status) => ACTIONS[status] ?? "";
-
-// Estado de una condición a partir de sus conteos (igual que G11:G17 del Excel).
-const statusFromCounts = ({ applying, reject, noStandard, noData }) => {
-  if (applying === 0) return "N/A";
-  if (reject > 0) return "RECHAZA";
-  if (noStandard > 0) return "SIN ESTÁNDAR";
-  if (noData > 0) return "SIN DATO";
-  return "ACEPTA";
-};
 
 const countBy = (items, getStatus) => ({
   accept: items.filter((item) => getStatus(item) === "ACEPTA").length,
@@ -37,13 +26,9 @@ export const VERDICTS = {
   released: "TELA LIBERADA PARA CORTE"
 };
 
-export function buildFinalDecision(fabricTest, planilla) {
-  // --- Pruebas de tela (módulo 02)
-  const evaluations = evaluateAllFabricRows(fabricTest);
-  const applyingTests = evaluations.filter((item) => item.evaluation.result !== "N/A");
-
-  // --- Planilla 4 puntos (módulo 03)
-  const summary = summarizePlanilla(planilla, fabricTest);
+export function buildFinalDecision(planilla) {
+  // --- Planilla 4 puntos
+  const summary = summarizePlanilla(planilla);
   const rollRows = summary.results.map((result, index) => ({
     ...result,
     roll: planilla?.rows?.[index]?.roll || String(index + 1)
@@ -82,22 +67,6 @@ export function buildFinalDecision(fabricTest, planilla) {
       : "ACEPTA"
   });
 
-  const conditions = [];
-  evaluations.forEach((item) => {
-    if (!conditions.includes(item.row.condition)) conditions.push(item.row.condition);
-  });
-  conditions.forEach((condition) => {
-    const items = applyingTests.filter((item) => item.row.condition === condition);
-    const counts = countBy(items, (item) => item.evaluation.result);
-    const base = { applying: items.length, ...counts };
-    rows.push({
-      key: `lab-${condition}`,
-      label: condition,
-      source: "pruebas",
-      ...base,
-      status: statusFromCounts(base)
-    });
-  });
   rows.forEach((row) => { row.action = actionFor(row.status); });
 
   // --- Decisión (B19 del Excel)
@@ -108,28 +77,8 @@ export function buildFinalDecision(fabricTest, planilla) {
     : "released";
 
   // --- Evidencia: de dónde sale la decisión
-  const labCounts = countBy(applyingTests, (item) => item.evaluation.result);
-  const labNoStandard = labCounts.noStandard + labCounts.noData;
-  const hasLab = applyingTests.length > 0;
   const hasRolls = summary.complete.length > 0;
   const evidence = [
-    {
-      label: "Pruebas de laboratorio que aplican",
-      value: applyingTests.length, reference: "—",
-      status: hasLab ? "OK" : "SIN DATO", source: "Pruebas de tela"
-    },
-    {
-      label: "Pruebas de laboratorio que rechazan",
-      value: labCounts.reject, reference: "Máx. 0",
-      status: !hasLab ? "SIN DATO" : labCounts.reject > 0 ? "RECHAZA" : "ACEPTA",
-      source: "Pruebas de tela"
-    },
-    {
-      label: "Pruebas sin estándar o sin dato",
-      value: labNoStandard, reference: "Máx. 0",
-      status: !hasLab ? "SIN DATO" : labNoStandard > 0 ? "PENDIENTE" : "ACEPTA",
-      source: "Pruebas de tela"
-    },
     {
       label: "Rollos revisados (4 puntos)",
       value: summary.complete.length, reference: "—",
@@ -162,17 +111,6 @@ export function buildFinalDecision(fabricTest, planilla) {
   ];
 
   // --- Detalle: qué rechazó
-  const failingTests = evaluations
-    .filter((item) => item.evaluation.result === "RECHAZA")
-    .map((item) => ({
-      condition: item.row.condition,
-      parameter: item.row.parameter,
-      unit: item.row.unit,
-      worst: item.evaluation.worst,
-      min: item.limits.min === "" ? null : item.limits.min,
-      max: item.limits.max === "" ? null : item.limits.max
-    }));
-
   const failingRolls = rollRows
     .filter((result) => result.result4 === "RECHAZA" || result.weightStatus === "RECHAZA")
     .map((result) => ({
@@ -189,9 +127,8 @@ export function buildFinalDecision(fabricTest, planilla) {
     verdict: VERDICTS[code],
     rows,
     evidence,
-    failingTests,
     failingRolls,
-    hasData: hasLab || hasRolls
+    hasData: hasRolls
   };
 }
 
