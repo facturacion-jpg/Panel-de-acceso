@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { FileUp, FolderOpen, Trash2, X } from "lucide-react";
 import {
   deleteProviderDocument,
+  diagnosticarAccesoPlanos,
   openProviderDocument,
   subscribeProviderDocuments,
   tamanoLegible,
@@ -24,13 +25,20 @@ export default function ProviderPlanosDialog({ proveedores = [], user, onClose }
 
   useEffect(() => subscribeProviderDocuments(
     (lista) => { setDocumentos(lista); setCargando(false); },
-    (fallo) => {
+    async (fallo) => {
       console.error("No se pudieron cargar los planos de proveedores:", fallo?.code || "error");
-      setError(
-        fallo?.code === "permission-denied"
-          ? "Firestore rechazó la consulta de planos. Publica las reglas actualizadas (colección provider_documents) y confirma que tu cuenta tiene acceso a Telas."
-          : "No se pudieron cargar los planos. Revisa la conexión e inténtalo de nuevo."
-      );
+      if (fallo?.code === "permission-denied") {
+        const tieneAcceso = await diagnosticarAccesoPlanos(user);
+        setError(
+          tieneAcceso === true
+            ? "Tu cuenta sí tiene acceso a Telas, pero faltan publicar las reglas actualizadas de Firestore (colección provider_documents)."
+            : tieneAcceso === false
+            ? "Tu cuenta no tiene el aplicativo Telas habilitado en app_access. Pídele al administrador que active el acceso."
+            : "Firestore rechazó la consulta de planos. Publica las reglas actualizadas (colección provider_documents) y confirma tu acceso a Telas."
+        );
+      } else {
+        setError("No se pudieron cargar los planos. Revisa la conexión e inténtalo de nuevo.");
+      }
       setCargando(false);
     }
   ), []);

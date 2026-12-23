@@ -5,6 +5,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   onSnapshot,
   serverTimestamp,
   setDoc,
@@ -99,6 +100,19 @@ export async function openProviderDocument(documento) {
   if (!documento?.storagePath) return;
   const url = await getDownloadURL(ref(storage, documento.storagePath));
   window.open(url, '_blank', 'noopener');
+}
+
+// Para el mensaje de error: distingue entre "falta publicar reglas" y
+// "la cuenta no tiene Telas habilitado". Devuelve true/false/null.
+export async function diagnosticarAccesoPlanos(user) {
+  const sesion = user || auth.currentUser;
+  if (!sesion?.email) return null;
+  try {
+    const perfil = await getDoc(doc(db, 'app_access', sesion.email.trim().toLowerCase()));
+    return perfil.exists() && perfil.data()?.access?.telas === true;
+  } catch {
+    return null;
+  }
 }
 
 export const tamanoLegible = (bytes) => {
