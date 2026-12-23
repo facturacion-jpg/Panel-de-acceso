@@ -1,15 +1,25 @@
 import { useMemo } from "react";
-import { Save, X, RotateCcw, ClipboardList, ChevronDown } from "lucide-react";
+import { Save, X, RotateCcw, ClipboardList, ChevronDown, Ruler, TestTube2 } from "lucide-react";
 import { summarizePlanilla } from "../utils/planilla4Puntos.js";
 import "../styles/planilla-4puntos.css";
 
 const blankRows = () => Array.from({ length: 40 }, (_, index) => ({
   id: index + 1, roll: String(index + 1), meters: "", width: "",
   d1: "", d2: "", d3: "", d4: "", packageWeight: "",
-  realWeight: "", notes: ""
+  realWeight: "", notes: "",
+  // Campos de la matriz de chequeos internos (uno por rollo).
+  rto: "", cambioLargo: "", tipoCambio: "", cambioAncho: "",
+  solidezLavadoManchado: "", solidezLavado: "",
+  froteHumedo: "", froteSeco: "",
+  accionesMejora: "", responsable: ""
 }));
 
 export const makeBlankPlanilla = () => ({
+  // Datos generales del lote que vienen de la matriz de chequeos internos.
+  campana: "",
+  tintoreria: "",
+  colorCodigo: "",
+  refLeonisa: "",
   maxPointsPerRoll: "",
   maxLotAverage: "",
   maxPercentOverLimit: "",
@@ -20,17 +30,17 @@ export const makeBlankPlanilla = () => ({
   rows: blankRows()
 });
 
+const PLANILLA_KEYS = [
+  "campana", "tintoreria", "colorCodigo", "refLeonisa",
+  "maxPointsPerRoll", "maxLotAverage", "maxPercentOverLimit", "nominalWeight",
+  "weightTolerance", "minUsableWidth", "maxWeightDifference"
+];
+
 export const restorePlanilla = (saved) => {
   const blank = makeBlankPlanilla();
   if (!saved || typeof saved !== "object") return blank;
   return {
-    maxPointsPerRoll: saved.maxPointsPerRoll ?? "",
-    maxLotAverage: saved.maxLotAverage ?? "",
-    maxPercentOverLimit: saved.maxPercentOverLimit ?? "",
-    nominalWeight: saved.nominalWeight ?? "",
-    weightTolerance: saved.weightTolerance ?? "",
-    minUsableWidth: saved.minUsableWidth ?? "",
-    maxWeightDifference: saved.maxWeightDifference ?? "",
+    ...Object.fromEntries(PLANILLA_KEYS.map((key) => [key, saved[key] ?? ""])),
     rows: blankRows().map((row, index) => ({ ...row, ...(saved.rows?.[index] || {}) }))
   };
 };
@@ -45,6 +55,29 @@ const CAMPOS_ESTANDAR = [
   ["weightTolerance", "Tolerancia de gramaje (± %)"],
   ["minUsableWidth", "Ancho útil mínimo (cm)"],
   ["maxWeightDifference", "Diferencia máxima de peso (± %)"]
+];
+
+// Campos de la matriz de chequeos internos del Excel. Los que ya existen en la
+// planilla (peso por ficha = gramaje nominal, peso real = gramaje calculado,
+// ancho = ancho útil) no se duplican.
+const CAMPOS_CHEQUEO = [
+  ["rto", "RTO", "number"],
+  ["cambioLargo", "% Largo", "number"],
+  ["tipoCambio", "Tipo de cambio", "text"],
+  ["cambioAncho", "% Ancho", "number"],
+  ["solidezLavadoManchado", "Solidez lavado manchado", "text"],
+  ["solidezLavado", "Solidez lavado (tono/color)", "text"],
+  ["froteHumedo", "Frote húmedo (mín)", "text"],
+  ["froteSeco", "Frote seco (mín)", "text"],
+  ["accionesMejora", "Acciones de mejora", "text"],
+  ["responsable", "Responsable", "text"]
+];
+
+const CAMPOS_LOTE = [
+  ["campana", "Campaña"],
+  ["tintoreria", "Tintorería"],
+  ["colorCodigo", "Color - código"],
+  ["refLeonisa", "Ref Leonisa"]
 ];
 
 export default function Planilla4PuntosDialog({ value, info = {}, onChange, onClose, onReset }) {
@@ -69,7 +102,7 @@ export default function Planilla4PuntosDialog({ value, info = {}, onChange, onCl
             <span className="section-icon"><ClipboardList size={19} /></span>
             <div>
               <h2 id="p4-title">Planilla 4 puntos</h2>
-              <p>Inspección por rollo, control de peso y cálculo de gramaje.</p>
+              <p>Inspección por rollo, control de peso y chequeos internos de la tela.</p>
             </div>
           </div>
           <button className="roll-dialog-close" type="button" onClick={onClose} aria-label="Cerrar"><X size={20}/></button>
@@ -77,8 +110,20 @@ export default function Planilla4PuntosDialog({ value, info = {}, onChange, onCl
 
         <div className="p4-summary-grid">
           <div className="p4-readonly-standard"><small>Tela</small><strong>{info.fabric || "—"}</strong></div>
-          <div className="p4-readonly-standard"><small>Lote / remisión</small><strong>{info.remision || "—"}</strong></div>
-          <div className="p4-standard-note"><strong>Estándares del lote</strong><span>Define aquí los límites; se usan para calcular el resultado de cada rollo. Si falta alguno, se indica SIN ESTÁNDAR.</span></div>
+          <div className="p4-readonly-standard"><small>Proveedor</small><strong>{info.supplier || "—"}</strong></div>
+          <div className="p4-readonly-standard"><small>Fecha</small><strong>{info.date || "—"}</strong></div>
+          <div className="p4-readonly-standard"><small>Remisión</small><strong>{info.remision || "—"}</strong></div>
+          {CAMPOS_LOTE.map(([key, label]) => (
+            <label className="p4-readonly-standard" key={key}>
+              <small>{label}</small>
+              <input value={value[key] ?? ""} onChange={(event) => updateField(key, event.target.value)} />
+            </label>
+          ))}
+
+          <div className="p4-standard-note">
+            <strong>Estándares del lote</strong>
+            <span>Define aquí los límites; se usan para calcular el resultado de cada rollo. Si falta alguno, se indica SIN ESTÁNDAR.</span>
+          </div>
           {CAMPOS_ESTANDAR.map(([key, label]) => (
             <label className="p4-readonly-standard" key={key}>
               <small>{label}</small>
@@ -91,6 +136,7 @@ export default function Planilla4PuntosDialog({ value, info = {}, onChange, onCl
               />
             </label>
           ))}
+
           <div className="p4-metric"><small>Rollos revisados</small><strong>{complete.length}</strong></div>
           <div className="p4-metric"><small>Promedio puntos/100 yd²</small><strong>{average ?? "—"}</strong></div>
           <div className="p4-metric"><small>Rollos sobre el límite</small><strong>{overLimit}</strong></div>
@@ -106,7 +152,7 @@ export default function Planilla4PuntosDialog({ value, info = {}, onChange, onCl
 
         <details className="p4-table-section">
           <summary className="p4-table-toggle">
-            <span>Detalle de rollos</span>
+            <span><Ruler size={15} aria-hidden="true" /> Detalle de rollos · 4 puntos</span>
             <span className="p4-table-toggle-hint">Mostrar u ocultar la tabla</span>
             <ChevronDown size={17} aria-hidden="true" />
           </summary>
@@ -133,7 +179,41 @@ export default function Planilla4PuntosDialog({ value, info = {}, onChange, onCl
             </table>
           </div>
         </details>
-        <p className="p4-footnote">El gramaje se calcula con peso real, metros y ancho útil. La evaluación utiliza los estándares definidos arriba; si falta alguno, se indica SIN ESTÁNDAR.</p>
+
+        <details className="p4-table-section">
+          <summary className="p4-table-toggle">
+            <span><TestTube2 size={15} aria-hidden="true" /> Chequeos internos · cambios dimensionales y solidez</span>
+            <span className="p4-table-toggle-hint">Mostrar u ocultar la tabla</span>
+            <ChevronDown size={17} aria-hidden="true" />
+          </summary>
+          <div className="p4-table-wrap">
+            <table className="p4-table p4-checks-table">
+              <thead><tr>
+                {["Rollo", ...CAMPOS_CHEQUEO.map(([, label]) => label)].map((label) => <th key={label}>{label}</th>)}
+              </tr></thead>
+              <tbody>{value.rows.map((row, index) => (
+                <tr key={row.id}>
+                  <td>{row.roll}</td>
+                  {CAMPOS_CHEQUEO.map(([key, label, type]) => (
+                    <td key={key}>
+                      <input
+                        type={type}
+                        min={type === "number" ? "0" : undefined}
+                        step={type === "number" ? "any" : undefined}
+                        className={key === "accionesMejora" || key === "responsable" ? "p4-check-wide" : undefined}
+                        aria-label={`${label} del rollo ${index + 1}`}
+                        value={row[key] ?? ""}
+                        onChange={(event) => updateRow(index, key, event.target.value)}
+                      />
+                    </td>
+                  ))}
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        </details>
+
+        <p className="p4-footnote">El gramaje se calcula con peso real, metros y ancho útil. La evaluación usa los estándares definidos arriba; si falta alguno, se indica SIN ESTÁNDAR. Los chequeos internos se guardan junto con la planilla.</p>
       </section>
     </div>
   );

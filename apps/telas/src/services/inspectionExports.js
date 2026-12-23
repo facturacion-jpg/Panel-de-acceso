@@ -28,6 +28,11 @@ const createFileName = (record, extension) => {
   const info = record.info || {};
   return `${safeBaseName(`inspeccion-${info.date || ""}-${info.fabric || "telas"}`)}.${extension}`;
 };
+const chequeoKeys = ["rto", "cambioLargo", "tipoCambio", "cambioAncho", "solidezLavadoManchado", "solidezLavado", "froteHumedo", "froteSeco", "accionesMejora", "responsable"];
+const chequeoHeaders = ["Rollo", "RTO", "% Largo", "Tipo de cambio", "% Ancho", "Solidez lavado manchado", "Solidez lavado", "Frote húmedo", "Frote seco", "Acciones de mejora", "Responsable"];
+const chequeoRowsDe = (record) => (record.planilla4Puntos?.rows || [])
+  .filter((row) => chequeoKeys.some((key) => row[key] !== "" && row[key] !== undefined))
+  .map((row) => [row.roll, ...chequeoKeys.map((key) => row[key])]);
 
 function saveBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
@@ -52,6 +57,7 @@ export function downloadInspectionExcel(record) {
   ];
   const planillaSummary = summarizePlanilla(record.planilla4Puntos || {});
   const planillaRows = (record.planilla4Puntos?.rows || []).map((row, index) => ({ row, result: planillaSummary.results[index] })).filter(({ row }) => [row.meters, row.width, row.d1, row.d2, row.d3, row.d4, row.packageWeight, row.realWeight, row.notes].some((value) => value !== "" && value !== undefined)).map(({ row, result }) => [row.roll, row.meters, row.width, row.d1, row.d2, row.d3, row.d4, result.totalPoints, result.pointsPer100, result.result4, row.packageWeight, row.realWeight, result.weightDifference, result.gramaje, result.weightStatus, row.notes]);
+  const chequeoRows = chequeoRowsDe(record);
   const simpleTable = (headers, data) => `<table><thead><tr>${headers.map((value) => `<th>${escapeHtml(value)}</th>`).join("")}</tr></thead><tbody>${data.map((row) => `<tr>${row.map((value) => `<td>${escapeHtml(value)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
   const rows = rolls.map((roll) => `<tr>${[
     roll.roll, roll.color || "#ffffff", roll.length, roll.width, roll.d1, roll.d2, roll.d3, roll.d4,
@@ -65,6 +71,7 @@ export function downloadInspectionExcel(record) {
   <h2>Resumen</h2><table><thead><tr><th>Dato</th><th>Resultado</th></tr></thead><tbody>${summary.map(([key, value]) => `<tr><th>${escapeHtml(key)}</th><td>${escapeHtml(value ?? "")}</td></tr>`).join("")}</tbody></table>
   <h2>Detalle de rollos</h2><table><thead><tr>${["Rollo", "Color", "Largo (m)", "Ancho útil (cm)", "D1", "D2", "D3", "D4", "Puntos", "Puntos / 100 yd²", "Decisión", "Notas"].map((h) => `<th>${escapeHtml(h)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>
   <h2>Planilla 4 puntos</h2><p>Resultado del lote: ${escapeHtml(planillaSummary.overall)} · Promedio: ${escapeHtml(planillaSummary.average ?? "—")} · Rollos sobre límite: ${escapeHtml(planillaSummary.overLimit)}</p>${simpleTable(["Rollo", "Metros", "Ancho útil", "D1", "D2", "D3", "D4", "Puntos", "Puntos/100 yd²", "4 puntos", "Peso empaque", "Peso real", "Dif. peso %", "Gramaje", "Estado peso", "Observaciones"], planillaRows)}
+  ${chequeoRows.length ? `<h2>Chequeos internos</h2>${simpleTable(chequeoHeaders, chequeoRows)}` : ""}
   <h2>Evidencia de decisión final</h2>${simpleTable(["Criterio", "Resultado", "Referencia", "Estado", "Origen"], (buildFinalDecision(record.planilla4Puntos || {}).evidence || []).map((item) => [item.label, item.value, item.reference, item.status, item.source]))}
   </body></html>`;
   saveBlob(new Blob(["\ufeff", html], { type: "application/vnd.ms-excel;charset=utf-8" }), createFileName(record, "xls"));
@@ -189,7 +196,9 @@ export function downloadInspectionPdf(record) {
   const planilla = summarizePlanilla(record.planilla4Puntos || {});
   const planillaRows = (record.planilla4Puntos?.rows || []).map((row, index) => ({ row, result: planilla.results[index] })).filter(({ row }) => [row.meters, row.width, row.d1, row.d2, row.d3, row.d4, row.packageWeight, row.realWeight, row.notes].some((value) => value !== "" && value !== undefined)).map(({ row, result }) => [`Rollo ${row.roll}`, `${row.meters} m x ${row.width} cm`, `D1-D4: ${row.d1}/${row.d2}/${row.d3}/${row.d4}`, `Puntos: ${result.totalPoints ?? "—"}`, `Puntos/100 yd²: ${result.pointsPer100 ?? "—"}`, result.result4, `Peso: ${result.weightDifference ?? "—"}%`, `Gramaje: ${result.gramaje ?? "—"}`, result.weightStatus]);
   const evidenceRows = (buildFinalDecision(record.planilla4Puntos || {}).evidence || []).map((item) => [item.label, item.value, item.reference, item.status, item.source]);
+  const chequeoRows = chequeoRowsDe(record);
   addReportSection(`Planilla 4 puntos · ${planilla.overall} · promedio ${planilla.average ?? "—"}`, planillaRows.length ? planillaRows : [["Sin rollos registrados"]]);
+  if (chequeoRows.length) addReportSection("Chequeos internos · cambios dimensionales y solidez", [chequeoHeaders, ...chequeoRows]);
   addReportSection("Evidencia de decisión final", evidenceRows.length ? evidenceRows : [[record.finalDecision?.verdict || "Pendiente"]]);
   pdf.save(createFileName(record, "pdf"));
 }

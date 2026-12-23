@@ -266,15 +266,22 @@ export default function App() {
       .map(({ row, result }) => [row.roll, row.meters, row.width, row.d1, row.d2, row.d3, row.d4, result.totalPoints, result.pointsPer100, result.result4, row.packageWeight, row.realWeight, result.weightDifference, result.gramaje, result.weightStatus, row.notes]);
     const summaryRows = [
       ["Fecha", info.date], ["Proveedor", info.supplier], ["Tela", info.fabric], ["Remisión", info.remision],
+      ["Campaña", planilla4Puntos.campana], ["Tintorería", planilla4Puntos.tintoreria],
+      ["Color - código", planilla4Puntos.colorCodigo], ["Ref Leonisa", planilla4Puntos.refLeonisa],
       ["Rollos inspeccionados (planilla)", planilla.complete.length], ["Promedio puntos/100 yd²", planilla.average],
       ["Rollos sobre el límite", planilla.overLimit], ["Porcentaje sobre el límite", planilla.percentOver === null ? "Pendiente" : `${planilla.percentOver}%`],
       ["Resultado Planilla 4 puntos", planilla.overall], ["Decisión final de la tela", finalDecision.verdict]
     ];
+    const chequeoKeys = ["rto", "cambioLargo", "tipoCambio", "cambioAncho", "solidezLavadoManchado", "solidezLavado", "froteHumedo", "froteSeco", "accionesMejora", "responsable"];
+    const chequeoRows = (planilla4Puntos.rows || [])
+      .filter((row) => chequeoKeys.some((key) => row[key] !== "" && row[key] !== undefined))
+      .map((row) => [row.roll, ...chequeoKeys.map((key) => row[key])]);
     const evidenceRows = (finalDecision.evidence || []).map((item) => [item.label, item.value, item.reference, item.status, item.source]);
     return `<div style="font-family:Arial,sans-serif;color:#243044;line-height:1.45;max-width:1100px;">
       <h2 style="margin:0 0 4px;color:#17233a;">CREARTE BY CONFECCIONARTE</h2><p style="margin:0 0 18px;color:#596579;">Reporte completo de inspección de telas · ${escapeHtml(info.date)} · ${escapeHtml(info.fabric)}</p>
       <h3>Resumen de inspección</h3>${table(["Dato", "Resultado"], summaryRows)}
       <h3>Planilla 4 puntos</h3>${table(["Rollo", "Metros", "Ancho útil", "D1", "D2", "D3", "D4", "Puntos", "Puntos/100 yd²", "4 puntos", "Peso empaque", "Peso real", "Dif. peso %", "Gramaje", "Peso/gramaje", "Observaciones"], planillaRows)}
+      ${chequeoRows.length ? `<h3>Chequeos internos</h3>${table(["Rollo", "RTO", "% Largo", "Tipo de cambio", "% Ancho", "Solidez lavado manchado", "Solidez lavado", "Frote húmedo", "Frote seco", "Acciones de mejora", "Responsable"], chequeoRows)}` : ""}
       <h3>Evidencia de la decisión final</h3>${table(["Criterio", "Resultado", "Referencia", "Estado", "Origen"], evidenceRows)}
       <h3>Registro tradicional de rollos</h3>${table(["Rollo", "Largo (m)", "Ancho (cm)", "D1", "D2", "D3", "D4", "Puntos", "Puntos/100 yd²", "Estado", "Observaciones"], inspectedRolls.map((roll) => [roll.roll, roll.length, roll.width, roll.d1, roll.d2, roll.d3, roll.d4, roll.totalPoints, roll.pointsPer100, roll.decision, roll.notes]))}
     </div>`;
