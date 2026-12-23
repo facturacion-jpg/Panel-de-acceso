@@ -76,6 +76,17 @@ export const validarAccesoAuditorias = async (user) => {
     return { autorizado: false, esAdmin: false, motivo: 'sesion-invalida' };
   }
 
+  // Verificar el correo ocurre fuera de la app (enlace de Firebase). El objeto
+  // de sesión y su token siguen diciendo "sin verificar" hasta recargarlos, así
+  // que se refrescan aquí para que "Ya verifiqué mi correo" funcione sin tener
+  // que cerrar y abrir sesión.
+  if (user.emailVerified !== true) {
+    try {
+      await user.reload();
+      if (user.emailVerified === true) await user.getIdToken(true);
+    } catch { /* sin red: se mantiene el estado conocido */ }
+  }
+
   if (user.emailVerified !== true) {
     limpiarCacheLocal(user.email);
     return { autorizado: false, esAdmin: false, motivo: 'correo-sin-verificar' };

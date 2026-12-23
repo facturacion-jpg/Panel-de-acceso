@@ -4,3 +4,5 @@ dist/
 .env.*.local
 .npm-cache/
 *-debug.log
+service-account*.json
+verificacion-enlaces*.csv
