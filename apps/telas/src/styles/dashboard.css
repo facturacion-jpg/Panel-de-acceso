@@ -1963,4 +1963,47 @@ footer span {
 .planilla-tool { background: linear-gradient(145deg, #fff 0%, #fffaf0 100%); }
 .planilla-tool .inspection-tool-icon { background: #fbf1dc; color: #9a762e; }
 .planilla-tool .inspection-tool-action { color: #94712e; }
+
+/* Planos de proveedores: tarjeta con acento verde-teal propio. */
+.provider-planos-tool {
+  border-color: #d9ece5;
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgb(56 139 122 / 16%) 0%, rgb(56 139 122 / 0%) 55%),
+    linear-gradient(145deg, #fff 0%, #f2faf7 100%);
+}
+
+.provider-planos-tool:hover {
+  border-color: #b9dccf;
+  box-shadow: 0 14px 30px rgb(24 78 63 / 13%);
+}
+
+.provider-planos-tool .inspection-tool-number { color: #9fbfb5; }
+
+.provider-planos-tool .inspection-tool-icon {
+  width: 47px;
+  height: 47px;
+  border-radius: 15px;
+  background: linear-gradient(150deg, #e0f3eb 0%, #c6e7da 100%);
+  color: #2f7d6d;
+  box-shadow: inset 0 0 0 1px rgb(47 125 109 / 14%);
+}
+
+.provider-planos-tool .inspection-tool-action { color: #2f7d6d; }
+
+.provider-planos-tool .inspection-tool-action svg { transition: transform .18s ease; }
+
+.provider-planos-tool:hover .inspection-tool-action svg { transform: translateY(2px); }
+
+.inspection-tool-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #e7f5ef;
+  color: #2f7d6d;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: .2px;
+}
 @media (max-width: 900px) { .inspection-tools-grid { grid-template-columns: 1fr; gap: 12px; } .inspection-tool-card { min-height: 0; } .inspection-tool-card small { min-height: 0; } }

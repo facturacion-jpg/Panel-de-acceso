@@ -11,7 +11,7 @@ import {
   Save,
   ShieldCheck,
   Sparkles,
-  Upload,
+  FolderUp,
   X
 } from "lucide-react";
 
@@ -649,9 +649,10 @@ export default function App() {
             </button>
             <button className="inspection-tool-card provider-planos-tool" type="button" onClick={() => setProviderPlanosOpen(true)} aria-haspopup="dialog" aria-expanded={providerPlanosOpen}>
               <span className="inspection-tool-number">02</span>
-              <span className="inspection-tool-icon"><Upload size={22}/></span>
+              <span className="inspection-tool-icon"><FolderUp size={22}/></span>
               <strong>Planos de proveedores</strong>
               <small>Sube y consulta el plano de cada proveedor activo.</small>
+              <span className="inspection-tool-chip">{proveedoresActivos.length} proveedores activos</span>
               <span className="inspection-tool-action">Subir proveedor <ArrowDownToLine size={15}/></span>
             </button>
           </div>
