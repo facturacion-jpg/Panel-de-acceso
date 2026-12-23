@@ -64,14 +64,14 @@ html[data-theme="dark"] .database-heading p { color: #e5e5e5 }
 html[data-theme="dark"] .database-icon-button { background: #242424; color: #e5e5e5 }
 html[data-theme="dark"] .database-record { background: #242424 }
 html[data-theme="dark"] .database-record-main strong { color: #e5e5e5 }
-html[data-theme="dark"] .database-record-main span, .database-record-main small { color: #e5e5e5 }
+html[data-theme="dark"] .database-record-main span, html[data-theme="dark"] .database-record-main small { color: #e5e5e5 }
 html[data-theme="dark"] .database-record-actions button { background: #242424; color: #e5e5e5 }
 html[data-theme="dark"] .database-record-actions button:hover { background: #262626 }
 html[data-theme="dark"] .database-record-actions .delete-action { color: #ff9a9d }
 html[data-theme="dark"] .database-empty { color: #e5e5e5 }
 html[data-theme="dark"] .database-detail-grid > span { color: #e5e5e5 }
 html[data-theme="dark"] .database-detail-grid strong { color: #e5e5e5 }
-html[data-theme="dark"] .database-detail-table th, .database-detail-table td { color: #e5e5e5 }
+html[data-theme="dark"] .database-detail-table th, html[data-theme="dark"] .database-detail-table td { color: #e5e5e5 }
 html[data-theme="dark"] .database-detail-table th { background: #242424; color: #e5e5e5 }
 html[data-theme="dark"] .panel-heading { color: #e5e5e5 }
 html[data-theme="dark"] .panel-heading h3 { color: #e5e5e5 }
@@ -101,7 +101,7 @@ html[data-theme="dark"] .legend b { color: #e5e5e5 }
 html[data-theme="dark"] .email-attachment { background: #242424; color: #e5e5e5 }
 html[data-theme="dark"] .email-attachment-hint { color: #e5e5e5 }
 html[data-theme="dark"] .email-field { color: #e5e5e5 }
-html[data-theme="dark"] .email-field input, .email-field textarea { background: #242424; color: #e5e5e5 }
+html[data-theme="dark"] .email-field input, html[data-theme="dark"] .email-field textarea { background: #242424; color: #e5e5e5 }
 html[data-theme="dark"] .small-muted { color: #e5e5e5 }
 html[data-theme="dark"] .result-banner { background: #242424 }
 html[data-theme="dark"] .result-banner span { color: #e5e5e5 }
@@ -144,9 +144,9 @@ html[data-theme="dark"] .ft-card-note { color: #e5e5e5 }
 html[data-theme="dark"] .ft-readonly dt { color: #e5e5e5 }
 html[data-theme="dark"] .ft-readonly dd { background: #242424; color: #e5e5e5 }
 html[data-theme="dark"] .ft-field > span { color: #e5e5e5 }
-html[data-theme="dark"] .ft-field input, .ft-field select, .ft-table input, .ft-table select { background: #242424; color: #e5e5e5 }
+html[data-theme="dark"] .ft-field input, html[data-theme="dark"] .ft-field select, html[data-theme="dark"] .ft-table input, html[data-theme="dark"] .ft-table select { background: #242424; color: #e5e5e5 }
 html[data-theme="dark"] .ft-table thead th { background: #242424; color: #e5e5e5 }
-html[data-theme="dark"] .ft-table td, .ft-table tbody th { color: #e5e5e5 }
+html[data-theme="dark"] .ft-table td, html[data-theme="dark"] .ft-table tbody th { color: #e5e5e5 }
 html[data-theme="dark"] .ft-condition { background: #242424; color: #e5e5e5 !important }
 html[data-theme="dark"] .ft-parameter { color: #e5e5e5 }
 html[data-theme="dark"] .ft-unit { color: #e5e5e5 !important }
@@ -177,15 +177,15 @@ html[data-theme="dark"] .ft-status.acepta { background: #262626; color: #6fdca6 
 html[data-theme="dark"] .ft-status.rechaza { background: #242424; color: #ff9a9d }
 html[data-theme="dark"] .ft-status.sin-estándar { background: #242424; color: #ffd54a }
 html[data-theme="dark"] .ft-status.sin-dato { background: #242424; color: #e5e5e5 }
-html[data-theme="dark"] .ft-results-meta > div, .ft-results-meta > label { background: #242424 }
+html[data-theme="dark"] .ft-results-meta > div, html[data-theme="dark"] .ft-results-meta > label { background: #242424 }
 html[data-theme="dark"] .ft-results-meta strong { color: #e5e5e5 }
 html[data-theme="dark"] .ft-existing-field { background: #242424 }
 html[data-theme="dark"] .ft-existing-field span { color: #e5e5e5 }
 html[data-theme="dark"] .ft-existing-field strong { color: #9fc0f0 }
-html[data-theme="dark"] .ft-metadata-fields input, .ft-base-fields input { background: #3a300b }
+html[data-theme="dark"] .ft-metadata-fields input, html[data-theme="dark"] .ft-base-fields input { background: #3a300b }
 html[data-theme="dark"] .ft-standards-table thead th { background: #3a300b; color: #e5e5e5 }
-html[data-theme="dark"] .ft-standards-table tbody td, .ft-standards-table tbody th { color: #e5e5e5 }
-html[data-theme="dark"] .ft-standards-table tbody tr:nth-child(even) td, .ft-standards-table tbody tr:nth-child(even) th { background: #242424 }
+html[data-theme="dark"] .ft-standards-table tbody td, html[data-theme="dark"] .ft-standards-table tbody th { color: #e5e5e5 }
+html[data-theme="dark"] .ft-standards-table tbody tr:nth-child(even) td, html[data-theme="dark"] .ft-standards-table tbody tr:nth-child(even) th { background: #242424 }
 html[data-theme="dark"] .ft-standards-table .ft-row-number { color: #ffd54a }
 html[data-theme="dark"] .ft-standards-table .ft-condition-cell { background: #3a300b; color: #e5e5e5 }
 html[data-theme="dark"] .ft-standards-table .ft-parameter-cell { color: #e5e5e5 }
@@ -196,28 +196,28 @@ html[data-theme="dark"] .ft-standards-table .ft-suggested-cell { color: #e5e5e5 
 html[data-theme="dark"] .fd-verdict { background: #242424; color: #e5e5e5 }
 html[data-theme="dark"] .fd-verdict.released { background: #262626; color: #6fdca6 }
 html[data-theme="dark"] .fd-verdict.rejected { background: #242424; color: #ff9a9d }
-html[data-theme="dark"] .fd-verdict.missing-standard, .fd-verdict.pending { background: #262626; color: #ffd54a }
+html[data-theme="dark"] .fd-verdict.missing-standard, html[data-theme="dark"] .fd-verdict.pending { background: #262626; color: #ffd54a }
 html[data-theme="dark"] .fd-block { background: #242424 }
 html[data-theme="dark"] .fd-block h4 { color: #e5e5e5 }
 html[data-theme="dark"] .fd-table th { background: #262626; border-bottom-color: #454545; color: #e5e5e5 }
 html[data-theme="dark"] .fd-table td strong { color: #e5e5e5 }
 html[data-theme="dark"] .fd-table td small { color: #e5e5e5 }
 html[data-theme="dark"] .fd-status { background: #242424; color: #e5e5e5 }
-html[data-theme="dark"] .fd-status.acepta, .fd-status.ok { background: #262626; color: #6fdca6 }
+html[data-theme="dark"] .fd-status.acepta, html[data-theme="dark"] .fd-status.ok { background: #262626; color: #6fdca6 }
 html[data-theme="dark"] .fd-status.rechaza { background: #242424; color: #ff9a9d }
-html[data-theme="dark"] .fd-status.sin-estandar, .fd-status.sin-dato, .fd-status.pendiente { background: #262626; color: #ffd54a }
+html[data-theme="dark"] .fd-status.sin-estandar, html[data-theme="dark"] .fd-status.sin-dato, html[data-theme="dark"] .fd-status.pendiente { background: #262626; color: #ffd54a }
 html[data-theme="dark"] .fd-status.n-a { background: #262626; color: #e5e5e5 }
 html[data-theme="dark"] .fd-list li { background: #242424 }
 html[data-theme="dark"] .fd-list li strong { color: #e5e5e5 }
 html[data-theme="dark"] .fd-list li small { color: #e5e5e5 }
 html[data-theme="dark"] .fd-list li > span { color: #e5e5e5 }
-html[data-theme="dark"] .fd-empty, .fd-more { color: #e5e5e5 }
+html[data-theme="dark"] .fd-empty, html[data-theme="dark"] .fd-more { color: #e5e5e5 }
 html[data-theme="dark"] .field > span { color: #e5e5e5 }
 html[data-theme="dark"] .field > span svg { color: #e5e5e5 }
-html[data-theme="dark"] .field input, .field select { background: #242424; color: #e5e5e5 }
+html[data-theme="dark"] .field input, html[data-theme="dark"] .field select { background: #242424; color: #e5e5e5 }
 html[data-theme="dark"] .master-options { background: #242424 }
 html[data-theme="dark"] .master-options button { color: #e5e5e5 }
-html[data-theme="dark"] .master-options button:hover, .master-options button.is-active { background: #3a300b; color: #e5e5e5 }
+html[data-theme="dark"] .master-options button:hover, html[data-theme="dark"] .master-options button.is-active { background: #3a300b; color: #e5e5e5 }
 html[data-theme="dark"] .master-options::-webkit-scrollbar-thumb { background: #262626 }
 html[data-theme="dark"] .master-empty { color: #e5e5e5 }
 html[data-theme="dark"] .master-note { color: #e5e5e5 }
@@ -239,14 +239,14 @@ html[data-theme="dark"] .decision.rejected { background: #242424; color: #ff9a9d
 html[data-theme="dark"] .decision.pending { background: #242424; color: #e5e5e5 }
 html[data-theme="dark"] .table-note { background: #242424; color: #e5e5e5 }
 html[data-theme="dark"] .p4-table-toggle { background: #242424; color: #e5e5e5 }
-html[data-theme="dark"] .p4-field, .p4-metric, .p4-result { background: #242424 }
-html[data-theme="dark"] .p4-field span, .p4-metric small, .p4-result small { color: #e5e5e5 }
+html[data-theme="dark"] .p4-field, html[data-theme="dark"] .p4-metric, html[data-theme="dark"] .p4-result { background: #242424 }
+html[data-theme="dark"] .p4-field span, html[data-theme="dark"] .p4-metric small, html[data-theme="dark"] .p4-result small { color: #e5e5e5 }
 html[data-theme="dark"] .p4-field input { background: #242424; color: #e5e5e5 }
 html[data-theme="dark"] .p4-metric strong { color: #e5e5e5 }
 html[data-theme="dark"] .p4-result strong { color: #e5e5e5 }
 html[data-theme="dark"] .p4-result.rechaza strong { color: #ff9a9d }
 html[data-theme="dark"] .p4-result.acepta strong { color: #6fdca6 }
-html[data-theme="dark"] .p4-result.sin-estandar strong, .p4-result.sin-dato strong { color: #ffd54a }
+html[data-theme="dark"] .p4-result.sin-estandar strong, html[data-theme="dark"] .p4-result.sin-dato strong { color: #ffd54a }
 html[data-theme="dark"] .p4-standard-note { background: #242424 }
 html[data-theme="dark"] .p4-standard-note strong { color: #9fc0f0 }
 html[data-theme="dark"] .p4-standard-note span { color: #b9c2cf }
@@ -296,13 +296,13 @@ html[data-theme="dark"] .database-icon-button { border: 1px solid #454545 }
 html[data-theme="dark"] .database-record { border: 1px solid #454545 }
 html[data-theme="dark"] .database-record-actions button { border: 1px solid #454545 }
 html[data-theme="dark"] .database-detail-table { border: 1px solid #454545 }
-html[data-theme="dark"] .database-detail-table th, .database-detail-table td { border-bottom: 1px solid #454545 }
+html[data-theme="dark"] .database-detail-table th, html[data-theme="dark"] .database-detail-table td { border-bottom: 1px solid #454545 }
 html[data-theme="dark"] .database-roll-color-swatch { border: 1px solid #454545 }
 html[data-theme="dark"] .metric-card { border: 1px solid #454545 }
 html[data-theme="dark"] .button.ghost { border: 1px solid #454545 }
 html[data-theme="dark"] .email-attachment { border: 1px solid #454545 }
-html[data-theme="dark"] .email-field input, .email-field textarea { border: 1px solid #454545 }
-html[data-theme="dark"] .email-field input:focus, .email-field textarea:focus { border-color: #2f5a46 }
+html[data-theme="dark"] .email-field input, html[data-theme="dark"] .email-field textarea { border: 1px solid #454545 }
+html[data-theme="dark"] .email-field input:focus, html[data-theme="dark"] .email-field textarea:focus { border-color: #2f5a46 }
 html[data-theme="dark"] .form-message.error { border: 1px solid #5a3033 }
 html[data-theme="dark"] .form-message.success { border: 1px solid #2f5a46 }
 html[data-theme="dark"] .help-dialog { border: 1px solid #454545 }
@@ -311,33 +311,33 @@ html[data-theme="dark"] .inspection-tool-card:hover { border-color: #33415a }
 html[data-theme="dark"] .ft-tabs { border-bottom: 1px solid #454545 }
 html[data-theme="dark"] .ft-tab { border: 1px solid #454545 }
 html[data-theme="dark"] .ft-card { border: 1px solid #454545 }
-html[data-theme="dark"] .ft-field input, .ft-field select, .ft-table input, .ft-table select { border: 1px solid #454545 }
-html[data-theme="dark"] .ft-table td, .ft-table tbody th { border-bottom: 1px solid #454545 }
-html[data-theme="dark"] .ft-table tr.ft-group-start td, .ft-table tr.ft-group-start th { border-top: 2px solid #454545 }
+html[data-theme="dark"] .ft-field input, html[data-theme="dark"] .ft-field select, html[data-theme="dark"] .ft-table input, html[data-theme="dark"] .ft-table select { border: 1px solid #454545 }
+html[data-theme="dark"] .ft-table td, html[data-theme="dark"] .ft-table tbody th { border-bottom: 1px solid #454545 }
+html[data-theme="dark"] .ft-table tr.ft-group-start td, html[data-theme="dark"] .ft-table tr.ft-group-start th { border-top: 2px solid #454545 }
 html[data-theme="dark"] .ft-condition { border-right: 1px solid #454545 }
 html[data-theme="dark"] .ft-applies.yes { border-color: #2f5a46 }
 html[data-theme="dark"] .ft-applies.no { border-color: #5a3033 }
 html[data-theme="dark"] .ft-section-card { border: 1px solid #454545 }
 html[data-theme="dark"] .ft-section-card--second { border-color: #33415a }
 html[data-theme="dark"] .ft-table-scroll { border: 1px solid #454545 }
-html[data-theme="dark"] .ft-table th, .ft-table td { border-bottom: 1px solid #454545 }
-html[data-theme="dark"] .ft-group-start td, .ft-group-start th { border-top: 2px solid #454545 }
+html[data-theme="dark"] .ft-table th, html[data-theme="dark"] .ft-table td { border-bottom: 1px solid #454545 }
+html[data-theme="dark"] .ft-group-start td, html[data-theme="dark"] .ft-group-start th { border-top: 2px solid #454545 }
 html[data-theme="dark"] .ft-result-summary > div { border: 1px solid #454545 }
-html[data-theme="dark"] .ft-results-meta > div, .ft-results-meta > label { border: 1px solid #454545 }
+html[data-theme="dark"] .ft-results-meta > div, html[data-theme="dark"] .ft-results-meta > label { border: 1px solid #454545 }
 html[data-theme="dark"] .ft-dialog-footer { border-top: 1px solid #454545 }
 html[data-theme="dark"] .ft-existing-field { border: 1px solid #454545 }
-html[data-theme="dark"] .ft-metadata-fields input, .ft-base-fields input { border-color: #6b5a1f }
-html[data-theme="dark"] .ft-standards-table tbody td, .ft-standards-table tbody th { border-right: 1px solid #454545; border-bottom-color: #454545 }
+html[data-theme="dark"] .ft-metadata-fields input, html[data-theme="dark"] .ft-base-fields input { border-color: #6b5a1f }
+html[data-theme="dark"] .ft-standards-table tbody td, html[data-theme="dark"] .ft-standards-table tbody th { border-right: 1px solid #454545; border-bottom-color: #454545 }
 html[data-theme="dark"] .ft-standards-table .ft-applies-select { border: 1px solid #6b5a1f }
 html[data-theme="dark"] .ft-standards-table input[type="number"] { border-color: #6b5a1f }
 html[data-theme="dark"] .fd-verdict { border: 1px solid #454545 }
 html[data-theme="dark"] .fd-verdict.released { border-color: #2f5a46 }
 html[data-theme="dark"] .fd-verdict.rejected { border-color: #5a3033 }
-html[data-theme="dark"] .fd-verdict.missing-standard, .fd-verdict.pending { border-color: #454545 }
+html[data-theme="dark"] .fd-verdict.missing-standard, html[data-theme="dark"] .fd-verdict.pending { border-color: #454545 }
 html[data-theme="dark"] .fd-block { border: 1px solid #454545 }
 html[data-theme="dark"] .fd-table td { border-bottom: 1px solid #454545 }
 html[data-theme="dark"] .fd-list li { border: 1px solid #5a3033 }
-html[data-theme="dark"] .field input, .field select { border: 1px solid #454545 }
+html[data-theme="dark"] .field input, html[data-theme="dark"] .field select { border: 1px solid #454545 }
 html[data-theme="dark"] .master-options { border: 1px solid #454545 }
 html[data-theme="dark"] .master-details { border: 1px solid #454545 }
 html[data-theme="dark"] .form-footnote { border-top: 1px solid #454545 }
@@ -346,7 +346,7 @@ html[data-theme="dark"] .roll-table td { border-bottom: 1px solid #454545 }
 html[data-theme="dark"] .roll-table input { border: 1px solid #454545 }
 html[data-theme="dark"] .roll-table .roll-color-input { border: 1px solid #454545 }
 html[data-theme="dark"] .p4-table-toggle { border: 1px solid #454545 }
-html[data-theme="dark"] .p4-field, .p4-metric, .p4-result { border: 1px solid #454545 }
+html[data-theme="dark"] .p4-field, html[data-theme="dark"] .p4-metric, html[data-theme="dark"] .p4-result { border: 1px solid #454545 }
 html[data-theme="dark"] .p4-field input { border: 1px solid #454545 }
 html[data-theme="dark"] .p4-standard-note { border: 1px solid #33415a }
 html[data-theme="dark"] .p4-readonly-standard { border: 1px solid #454545 }
@@ -369,7 +369,7 @@ html[data-theme="dark"] .ft-section-card,
 html[data-theme="dark"] .help-dialog,
 html[data-theme="dark"] .inspection-tool-card { background: #1c1c1c; }
 
-/* Bordes y estados interactivos */
+html[data-theme="dark"] /* Bordes y estados interactivos */
 html[data-theme="dark"] .back-to-panel,
 html[data-theme="dark"] .header-tools .theme-toggle,
 html[data-theme="dark"] .field input,
@@ -390,7 +390,7 @@ html[data-theme="dark"] .avatar { background: #f2c400; color: #171717; }
 html[data-theme="dark"] .button.primary,
 html[data-theme="dark"] .roll-dialog-actions .button.primary { background: #ffd54a; color: #111111; }
 
-/* Botones-tarjeta y campos dorados: evita texto negro heredado sobre fondo oscuro */
+html[data-theme="dark"] /* Botones-tarjeta y campos dorados: evita texto negro heredado sobre fondo oscuro */
 html[data-theme="dark"] .roll-launcher,
 html[data-theme="dark"] .database-launcher,
 html[data-theme="dark"] .inspection-tool-card { color: #e5e5e5; }
