@@ -933,13 +933,13 @@ function Auditoria({ usuario, tema, setTema }) {
             <span className="text-[10px] italic text-zinc-400 -mt-0.5" style={{ fontFamily: 'Georgia, serif' }}>by confeccionarte</span>
           </div>
           <div className="hidden sm:block w-px h-8 bg-slate-200"></div>
-          <p className="hidden sm:block text-[11px] text-slate-500 font-medium truncate">
-            {vista === 'acompanamiento'
-              ? 'Acompañamiento previo · Observaciones antes de la auditoría final'
-              : vista === 'revision'
+          {vista !== 'auditoria' && (
+            <p className="hidden sm:block text-[11px] text-slate-500 font-medium truncate">
+              {vista === 'revision'
                 ? 'Revisión y aprobación · Observaciones para aprobar el lote'
-                : 'Auditoría Final Confección · Muestreo AQL'}
-          </p>
+                : 'Acompañamiento previo · Observaciones antes de la auditoría final'}
+            </p>
+          )}
         </div>
 
         <div className="flex items-center gap-2 shrink-0">

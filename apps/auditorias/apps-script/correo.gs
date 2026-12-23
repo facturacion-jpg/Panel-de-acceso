@@ -6,15 +6,25 @@
 // Clave web pública del proyecto Firebase; se usa solo para validar la sesión.
 const FIREBASE_API_KEY = 'AIzaSyA1__VruS3tHvNpeMpg6g50-5NyNmcMXlQ';
 
+// Permite abrir la URL /exec desde el navegador para comprobar que está publicada.
+function doGet() {
+  return ContentService
+    .createTextOutput('Servicio de correo de Auditorías activo.')
+    .setMimeType(ContentService.MimeType.TEXT);
+}
+
 // Recibe el correo armado por la app y lo envía con los adjuntos en base64.
 function doPost(e) {
   try {
     const datos = JSON.parse((e.postData && e.postData.contents) || '{}');
+    console.log('Solicitud recibida para: ' + (datos.to || 'sin destinatario'));
 
     if (!sesionValida(datos.token)) {
+      console.log('No se envió: la sesión no es válida.');
       return respuesta({ error: 'La sesión no es válida o expiró.' });
     }
     if (!datos.to || !datos.subject || !datos.html) {
+      console.log('No se envió: faltan datos obligatorios.');
       return respuesta({ error: 'Faltan destinatario, asunto o contenido.' });
     }
 
@@ -25,6 +35,7 @@ function doPost(e) {
         a.nombre
       );
     });
+    console.log('Adjuntos: ' + adjuntos.length);
 
     // El remitente es la cuenta que ejecuta el script; el nombre y el
     // "responder a" vienen de la aplicación.
@@ -35,15 +46,21 @@ function doPost(e) {
       attachments: adjuntos,
     });
 
+    console.log('Correo enviado a ' + datos.to);
     return respuesta({ ok: true });
   } catch (error) {
-    return respuesta({ error: String(error && error.message ? error.message : error) });
+    const mensaje = String(error && error.message ? error.message : error);
+    console.log('Error al enviar: ' + mensaje);
+    return respuesta({ error: mensaje });
   }
 }
 
 // Comprueba el ID token de Firebase contra la API de identidad de Google.
 function sesionValida(idToken) {
-  if (!idToken) return false;
+  if (!idToken) {
+    console.log('Validación de sesión: no llegó token.');
+    return false;
+  }
 
   const respuestaHttp = UrlFetchApp.fetch(
     'https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FIREBASE_API_KEY,
@@ -54,8 +71,12 @@ function sesionValida(idToken) {
       muteHttpExceptions: true,
     }
   );
+  console.log('Validación de sesión: HTTP ' + respuestaHttp.getResponseCode());
 
-  if (respuestaHttp.getResponseCode() !== 200) return false;
+  if (respuestaHttp.getResponseCode() !== 200) {
+    console.log('Detalle: ' + respuestaHttp.getContentText().slice(0, 300));
+    return false;
+  }
 
   const datos = JSON.parse(respuestaHttp.getContentText());
   return Boolean(datos.users && datos.users.length);

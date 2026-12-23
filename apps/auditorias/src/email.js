@@ -112,5 +112,17 @@ export const enviarCorreo = async ({ destino, asunto, html, nombreAuditor, email
     throw new Error(detalle || `El servicio de correo respondió con estado ${respuesta.status}`);
   }
 
+  // Apps Script responde 200 incluso cuando el script devuelve un error, así que
+  // se revisa el cuerpo para no reportar como enviado algo que en realidad falló.
+  const texto = await respuesta.text();
+  let datos = null;
+  try { datos = texto ? JSON.parse(texto) : null; } catch (_) { /* EmailJS responde "OK" */ }
+  if (esAppsScript && !datos) {
+    throw new Error('El Apps Script no respondió con datos válidos. Revisa que la implementación permita "Cualquier usuario" y que la URL termine en /exec.');
+  }
+  if (datos && datos.error) {
+    throw new Error(datos.error);
+  }
+
   return respuesta;
 };
