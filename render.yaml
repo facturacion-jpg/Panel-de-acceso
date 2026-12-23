@@ -46,25 +46,3 @@ services:
       - type: rewrite
         source: /*
         destination: /index.html
-
-  # Servicio de envío de correo por SMTP de Google Workspace (ver server/).
-  # Las credenciales SMTP se configuran en el dashboard de Render, no en el repo.
-  - type: web
-    runtime: node
-    name: correo-auditorias
-    rootDir: server
-    buildCommand: npm install
-    startCommand: npm start
-    envVars:
-      - key: NODE_VERSION
-        value: "22"
-      - key: SMTP_HOST
-        value: smtp.gmail.com
-      - key: SMTP_PORT
-        value: "465"
-      - key: SMTP_SECURE
-        value: "true"
-      - key: SMTP_USER
-        sync: false
-      - key: SMTP_PASS
-        sync: false

@@ -938,7 +938,7 @@ function Auditoria({ usuario, tema, setTema }) {
               ? 'Acompañamiento previo · Observaciones antes de la auditoría final'
               : vista === 'revision'
                 ? 'Revisión y aprobación · Observaciones para aprobar el lote'
-                :}
+                : 'Auditoría Final Confección · Muestreo AQL'}
           </p>
         </div>
 

@@ -1,12 +1,19 @@
-// Envío de correo del módulo de Auditorías a través del servicio propio
-// (server/) que usa SMTP de Google Workspace. El navegador no puede hablar
-// SMTP directamente, así que se manda el contenido armado por HTTP.
+// Envío de correo del módulo de Auditorías. Dos destinos posibles:
+// - Google Apps Script (apps-script/correo.gs), gratuito y usando la cuenta de Workspace.
+// - El servicio propio de server/, que envía por SMTP.
+// El navegador no puede hablar SMTP directamente, así que siempre se manda por HTTP.
 import { auth } from './firebase.js';
 
 // URL del servicio de correo. En desarrollo apunta al servidor local; en
 // producción se define con VITE_MAIL_API_URL al compilar el aplicativo.
 const MAIL_API_URL = import.meta.env.VITE_MAIL_API_URL
   || (import.meta.env.DEV ? 'http://127.0.0.1:8787' : '');
+
+// Respaldo: si aún no hay servicio configurado, se conserva el envío original
+// por EmailJS para que Acompañamiento siga funcionando como antes.
+const EMAILJS_SERVICE_ID = 'service_31xahnu';
+const EMAILJS_TEMPLATE_ID = 'template_nlyhaax';
+const EMAILJS_PUBLIC_KEY = 'ap1JwPqq4y6vCvg6I';
 
 export const CONTACTOS_AUDITORIA = [
   { nombre: 'Yaqueline Cano', cargo: 'Analista de Calidad', email: 'analista.calidad@crearte-sas.com' },
@@ -34,7 +41,28 @@ const archivoABase64 = (archivo) =>
 // Envía el correo al servicio propio con la sesión de Firebase como autorización.
 export const enviarCorreo = async ({ destino, asunto, html, nombreAuditor, emailAuditor, adjunto }) => {
   if (!MAIL_API_URL) {
-    throw new Error('Falta configurar VITE_MAIL_API_URL con la dirección del servicio de correo.');
+    // Sin servicio configurado se usa EmailJS como antes (los adjuntos no viajan).
+    const respuesta = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        service_id: EMAILJS_SERVICE_ID,
+        template_id: EMAILJS_TEMPLATE_ID,
+        user_id: EMAILJS_PUBLIC_KEY,
+        template_params: {
+          to_email: destino,
+          subject: asunto,
+          message: html,
+          from_name: nombreAuditor,
+          reply_to: emailAuditor,
+        },
+      }),
+    });
+    if (!respuesta.ok) {
+      const detalle = await respuesta.text();
+      throw new Error(detalle || `EmailJS respondió con estado ${respuesta.status}`);
+    }
+    return respuesta;
   }
 
   const usuario = auth.currentUser;
@@ -51,21 +79,33 @@ export const enviarCorreo = async ({ destino, asunto, html, nombreAuditor, email
       }]
     : [];
 
-  const respuesta = await fetch(`${MAIL_API_URL}/enviar`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({
-      to: destino,
-      subject: asunto,
-      html,
-      replyTo: emailAuditor,
-      fromName: nombreAuditor,
-      attachments: adjuntos,
-    }),
+  const cuerpo = JSON.stringify({
+    token,
+    to: destino,
+    subject: asunto,
+    html,
+    replyTo: emailAuditor,
+    fromName: nombreAuditor,
+    attachments: adjuntos,
   });
+
+  // Apps Script no admite encabezados personalizados ni JSON con preflight CORS:
+  // se envía text/plain a la URL /exec y el token viaja dentro del cuerpo.
+  const esAppsScript = /^https:\/\/script\.google\.com\//.test(MAIL_API_URL);
+  const respuesta = esAppsScript
+    ? await fetch(MAIL_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: cuerpo,
+      })
+    : await fetch(`${MAIL_API_URL}/enviar`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: cuerpo,
+      });
 
   if (!respuesta.ok) {
     const detalle = await respuesta.text();
