@@ -41,9 +41,20 @@ function IniciarSesion({ mensaje, onLogin, onRegister, onRecover, tema, onToggle
   const [nombre, setNombre] = useState("");
   const [email, setEmail] = useState("");
   const [clave, setClave] = useState("");
+  // Aviso cuando se vuelve de un aplicativo con la sesión ya inválida.
+  const [avisoSesion, setAvisoSesion] = useState("");
+  useEffect(() => {
+    try {
+      const url = new URL(window.location.href);
+      if (!url.searchParams.has("sesion")) return;
+      url.searchParams.delete("sesion");
+      window.history.replaceState(null, "", url);
+      setAvisoSesion("Tu sesión no está activa. Inicia sesión de nuevo para continuar.");
+    } catch { /* URL no disponible: se ignora el aviso */ }
+  }, []);
   const [error, setError] = useState(mensaje || "");
   const [cargando, setCargando] = useState(false);
-  useEffect(() => setError(mensaje || ""), [mensaje]);
+  useEffect(() => setError(mensaje || avisoSesion), [mensaje, avisoSesion]);
   const enviar = async (event) => {
     event.preventDefault(); setError(""); setCargando(true);
     try {

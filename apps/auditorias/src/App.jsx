@@ -2330,7 +2330,9 @@ export default function App() {
     try { localStorage.setItem('crearte:tema', tema); } catch (_) {}
   }, [tema]);
   useEffect(() => {
-    if (estadoAcceso === "sin-sesion") window.location.replace("/");
+    // La verificación del correo es de la cuenta, no de la sesión: si la sesión
+    // ya no es válida se vuelve al panel, y el login explica el motivo.
+    if (estadoAcceso === "sin-sesion") window.location.replace("/?sesion=expirada");
   }, [estadoAcceso]);
 
   if (verificandoAcceso) {
